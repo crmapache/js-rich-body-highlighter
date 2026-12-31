@@ -1,8 +1,9 @@
-import type { BodyView, Gender, MuscleDefinition, Theme } from '../data/types';
-import { MUSCLES, getMuscles } from '../data/registry';
-import { defaultBody } from '../assets';
+import type { BodyBuild, BodyView, Gender, MuscleDefinition } from '../data/types';
+import { selectMuscles } from '../data/load';
+import { bodyFor, defaultBody } from '../assets';
 import {
   DEFAULT_BLEND_MODE,
+  DEFAULT_BUILD,
   DEFAULT_COLOR,
   DEFAULT_GENDER,
   DEFAULT_HOVER_INTENSITY,
@@ -23,6 +24,46 @@ function cssDimension(value: number | string | undefined, fallback: string): str
   return typeof value === 'number' ? `${value}px` : value;
 }
 
+interface BodyBatch {
+  loads: Promise<unknown>[];
+  ready?: Promise<unknown>;
+}
+
+interface Selection {
+  gender: Gender;
+  build: BodyBuild;
+  view: BodyView;
+  src: string;
+  registry?: MuscleDefinition[];
+}
+
+function resolveBody(options: MuscleMapOptions): Selection {
+  const {
+    gender = DEFAULT_GENDER, build = DEFAULT_BUILD, view = DEFAULT_VIEW,
+    theme = DEFAULT_THEME, bodySrc, registry,
+  } = options;
+  const override = typeof bodySrc === 'string' ? bodySrc : bodySrc?.[view];
+  const src = override ?? defaultBody(gender, view, theme, build);
+  if (override && !registry) bodyFor({ gender, build, view });
+  return { gender, build, view, src, registry };
+}
+
+function decodeImage(image: SVGImageElement, src: string): Promise<void> {
+  // SVGImageElement.decode is newer than its HTML counterpart.
+  const svg = image as SVGImageElement & { decode?: () => Promise<void> };
+  image.setAttribute('href', src);
+  image.setAttributeNS(XLINK_NS, 'xlink:href', src);
+  if (svg.decode) return svg.decode();
+  return new Promise((resolve, reject) => {
+    image.onload = () => resolve();
+    image.onerror = () => reject(new Error(`[MuscleMap] Could not load ${src}`));
+  });
+}
+
+function sameMasks(a: Selection, b: Selection) {
+  return a.gender === b.gender && a.view === b.view && a.build === b.build && a.registry === b.registry;
+}
+
 /**
  * Framework-agnostic muscle map engine.
  *
@@ -38,9 +79,10 @@ function cssDimension(value: number | string | undefined, fallback: string): str
 export class MuscleMap {
   private readonly container: HTMLElement;
   private options: MuscleMapOptions;
-  private view: BodyView;
-  private gender: Gender;
-  private theme: Theme;
+  private requested: Selection;
+  private displayed?: Selection;
+  private pending = Promise.resolve();
+  private failed = false;
 
   private svg!: SVGSVGElement;
   private image!: SVGImageElement;
@@ -51,21 +93,25 @@ export class MuscleMap {
   private readonly appliedColor = new Map<string, string>();
   private currentById = new Map<string, MuscleDefinition>();
   private hoveredId: string | null = null;
+  private holdHover = false;
   private destroyed = false;
 
   constructor(container: HTMLElement, options: MuscleMapOptions = {}) {
     if (!container) throw new Error('[MuscleMap] a container element is required');
     this.container = container;
     this.options = { ...options };
-    this.view = options.view ?? DEFAULT_VIEW;
-    this.gender = options.gender ?? DEFAULT_GENDER;
-    this.theme = options.theme ?? DEFAULT_THEME;
+    this.requested = resolveBody(options);
     this.mount();
   }
 
   /** The root `<svg>` element. */
   get element(): SVGSVGElement {
     return this.svg;
+  }
+
+  /** Resolves when the current request has decoded its image and applied its masks. */
+  get ready(): Promise<void> {
+    return this.pending;
   }
 
   // --- public API ----------------------------------------------------------
@@ -77,46 +123,41 @@ export class MuscleMap {
    */
   update(partial: Partial<MuscleMapOptions> = {}): void {
     if (this.destroyed) return;
+    const next = { ...this.options, ...partial };
+    this.applyUpdate(next, resolveBody(next));
+  }
+
+  /** Switch the bodies of related maps in one frame, e.g. front and back. */
+  static updateTogether(maps: readonly MuscleMap[], partial: Partial<MuscleMapOptions>): void {
+    // Resolve every selection first. An unavailable view must leave the set intact.
+    const requests = [...new Set(maps)].filter(map => !map.destroyed).map(map => {
+      const next = { ...map.options, ...partial };
+      return { map, next, body: resolveBody(next) };
+    });
+    const batch: BodyBatch = { loads: [] };
+    for (const { map, next, body } of requests) map.applyUpdate(next, body, batch);
+  }
+
+  private applyUpdate(next: MuscleMapOptions, body: Selection, batch?: BodyBatch): void {
     const prev = this.options;
-    const next = { ...prev, ...partial };
     this.options = next;
-
-    const nextView = next.view ?? DEFAULT_VIEW;
-    const nextGender = next.gender ?? DEFAULT_GENDER;
-    const nextTheme = next.theme ?? DEFAULT_THEME;
-
-    const viewChanged = nextView !== this.view;
-    const genderChanged = nextGender !== this.gender;
-    const themeChanged = nextTheme !== this.theme;
-    const registryChanged = (next.registry ?? MUSCLES) !== (prev.registry ?? MUSCLES);
-    const bodyChanged = next.bodySrc !== prev.bodySrc;
-
-    this.view = nextView;
-    this.gender = nextGender;
-    this.theme = nextTheme;
-
-    // The set of paths depends on gender + view + registry.
-    if (viewChanged || genderChanged || registryChanged) {
-      this.renderPaths(); // re-applies color/blend/highlights for the new set
-    } else {
-      if ((next.blendMode ?? DEFAULT_BLEND_MODE) !== (prev.blendMode ?? DEFAULT_BLEND_MODE)) {
-        this.applyBlend();
-      }
-      // Highlights set both opacity AND per-mask fill, so a global color change
-      // is re-resolved here too — no separate color pass needed.
-      this.applyHighlights();
-
-      if (
-        (next.hoverHighlight ?? true) !== (prev.hoverHighlight ?? true) ||
-        next.onMuscleEnter !== prev.onMuscleEnter ||
-        next.onMuscleLeave !== prev.onMuscleLeave ||
-        next.onMuscleClick !== prev.onMuscleClick
-      ) {
-        this.applyCursor();
-      }
+    if (this.failed || !sameMasks(this.requested, body) || body.src !== this.requested.src) {
+      this.requested = body;
+      this.showBody(body, batch);
+    } else if (batch) {
+      batch.loads.push(this.pending);
     }
 
-    if (viewChanged || genderChanged || themeChanged || bodyChanged) this.applyImage();
+    // Styling and callbacks can change while a different body is in flight.
+    // Always use the newest options, including when that request finishes.
+    if (next.blendMode !== prev.blendMode) this.applyBlend();
+    this.applyHighlights();
+    if (
+      next.hoverHighlight !== prev.hoverHighlight ||
+      next.onMuscleEnter !== prev.onMuscleEnter ||
+      next.onMuscleLeave !== prev.onMuscleLeave ||
+      next.onMuscleClick !== prev.onMuscleClick
+    ) this.applyCursor();
     if (next.width !== prev.width || next.height !== prev.height) this.applySize();
     if ((next.className ?? '') !== (prev.className ?? '')) this.applyClassName();
   }
@@ -126,6 +167,8 @@ export class MuscleMap {
     if (this.destroyed) return;
     this.destroyed = true;
     this.clearHovered();
+    this.svg.removeEventListener('pointermove', this.resumeHover);
+    this.svg.removeEventListener('pointerleave', this.resumeHover);
     this.layer.removeEventListener('pointerover', this.onPointerOver);
     this.layer.removeEventListener('pointerout', this.onPointerOut);
     this.layer.removeEventListener('click', this.onClick);
@@ -162,60 +205,113 @@ export class MuscleMap {
     this.image = image;
     this.layer = layer;
 
+    svg.addEventListener('pointermove', this.resumeHover);
+    svg.addEventListener('pointerleave', this.resumeHover);
     layer.addEventListener('pointerover', this.onPointerOver);
     layer.addEventListener('pointerout', this.onPointerOut);
     layer.addEventListener('click', this.onClick);
 
     this.applyClassName();
     this.applySize();
-    this.applyImage();
-    this.renderPaths();
-
     this.container.appendChild(svg);
+    this.showBody(this.requested);
   }
 
-  private get registry(): MuscleDefinition[] {
-    return this.options.registry ?? MUSCLES;
-  }
-
-  private renderPaths(): void {
-    this.clearHovered();
-    this.layer.replaceChildren();
-    this.paths.clear();
-    this.appliedOpacity.clear();
-    this.appliedColor.clear();
-    this.currentById = new Map();
-
-    const color = this.options.color ?? DEFAULT_COLOR;
-    const blend = this.options.blendMode ?? DEFAULT_BLEND_MODE;
-
-    for (const muscle of getMuscles(this.gender, this.view, this.registry)) {
-      const path = document.createElementNS(SVG_NS, 'path');
-      path.setAttribute('d', muscle.d);
-      path.setAttribute('fill', color);
-      path.setAttribute('data-muscle-id', muscle.id);
-      const transform = offsetToTransform(muscle.offset);
-      if (transform) path.setAttribute('transform', transform);
-      path.style.mixBlendMode = blend;
-      path.style.opacity = '0';
-      this.layer.appendChild(path);
-      this.paths.set(muscle.id, path);
-      this.appliedOpacity.set(muscle.id, 0);
-      this.appliedColor.set(muscle.id, color);
-      this.currentById.set(muscle.id, muscle);
+  private showBody(body: Selection, batch?: BodyBatch): void {
+    this.failed = false;
+    const current = this.displayed;
+    const changeImage = !current || body.src !== current.src;
+    const changeMasks = !current || !sameMasks(body, current);
+    if (!changeImage && !changeMasks) {
+      // Returning to the visible body also invalidates a request still in flight.
+      this.pending = Promise.resolve();
+      return;
     }
 
+    // Decode the replacement off screen. Swap the actual decoded SVG image
+    // and its paths in one task so a frame can never mix two different bodies.
+    const image = changeImage && current
+      ? this.image.cloneNode(false) as SVGImageElement
+      : this.image;
+    const decoded = changeImage ? decodeImage(image, body.src) : undefined;
+    const masks = !changeMasks ? undefined : body.registry
+      ? selectMuscles(body.gender, body.view, body.build, body.registry)
+      : bodyFor(body).load().then((module) => module.default);
+
+    const commit = (definitions?: MuscleDefinition[]) => {
+      if (this.destroyed || this.requested !== body) return;
+      if (image !== this.image) {
+        this.image.replaceWith(image);
+        this.image = image;
+      }
+      this.displayed = body;
+      if (definitions) this.renderPaths(definitions);
+    };
+
+    // Already supplied masks need no round trip when editing the same image.
+    if (!batch && Array.isArray(masks) && !decoded) {
+      this.pending = Promise.resolve();
+      commit(masks);
+      return;
+    }
+    const load = Promise.all([decoded, masks]);
+    let ready = load;
+    if (batch) {
+      batch.loads.push(load);
+      // Start waiting once every map has added its own image and mask request.
+      batch.ready ??= Promise.resolve().then(() => Promise.all(batch.loads));
+      ready = batch.ready.then(() => load);
+    }
+    this.pending = ready.then(([, definitions]) => {
+      commit(definitions);
+    }).catch((error: unknown) => {
+      if (this.destroyed || this.requested !== body) return;
+      this.failed = true;
+      this.svg.dispatchEvent(new CustomEvent('musclemaperror', { bubbles: true, detail: { error } }));
+      throw error;
+    });
+    // Declarative wrappers can listen for the DOM event without awaiting ready.
+    void this.pending.catch(() => {});
+  }
+
+  private renderPaths(muscles: MuscleDefinition[]): void {
+    const byId = new Map(muscles.map((m) => [m.id, m]));
+    if (this.hoveredId && !byId.has(this.hoveredId)) this.clearHovered();
+    for (const [id, path] of this.paths) {
+      if (byId.has(id)) continue;
+      path.remove();
+      this.paths.delete(id);
+      this.appliedOpacity.delete(id);
+      this.appliedColor.delete(id);
+    }
+    this.currentById = byId;
+
+    // WebKit can fire pointerout/over on a stationary pointer when the new
+    // outline moves away. Keep the same muscle until the pointer moves again.
+    this.holdHover = this.hoveredId !== null;
+
+    // Keep an existing node under the pointer when only the outline changes.
+    let index = 0;
+    for (const muscle of muscles) {
+      let path = this.paths.get(muscle.id);
+      if (!path) {
+        path = document.createElementNS(SVG_NS, 'path');
+        path.setAttribute('data-muscle-id', muscle.id);
+        this.paths.set(muscle.id, path);
+      }
+      path.setAttribute('d', muscle.d);
+      const transform = offsetToTransform(muscle.offset);
+      if (transform) path.setAttribute('transform', transform);
+      else path.removeAttribute('transform');
+      const sibling = this.layer.children.item(index++);
+      if (sibling !== path) this.layer.insertBefore(path, sibling);
+    }
+    this.applyBlend();
     this.applyHighlights();
     this.applyCursor();
   }
 
   // --- granular appliers ---------------------------------------------------
-
-  private applyImage(): void {
-    const src = this.resolveBodySrc();
-    this.image.setAttribute('href', src);
-    this.image.setAttributeNS(XLINK_NS, 'xlink:href', src);
-  }
 
   private applySize(): void {
     this.svg.style.width = cssDimension(this.options.width, '100%');
@@ -316,16 +412,6 @@ export class MuscleMap {
     return { id, group: m?.group ?? '', name: m?.name ?? '' };
   }
 
-  private resolveBodySrc(): string {
-    const src = this.options.bodySrc;
-    if (typeof src === 'string') return src;
-    if (src && typeof src === 'object') {
-      const v = src[this.view];
-      if (v) return v;
-    }
-    return defaultBody(this.gender, this.view, this.theme);
-  }
-
   // --- events --------------------------------------------------------------
 
   /** Clear hover state, firing a paired onMuscleLeave if one was active. */
@@ -345,13 +431,22 @@ export class MuscleMap {
     if (this.options.hoverHighlight ?? true) this.applyHighlights();
   }
 
+  private readonly resumeHover = (event: PointerEvent): void => {
+    if (!this.holdHover) return;
+    this.holdHover = false;
+    const target = event.target as Element;
+    this.setHovered(target.getAttribute('data-muscle-id'), event);
+  };
+
   private readonly onPointerOver = (event: PointerEvent): void => {
+    if (this.holdHover) return;
     const el = (event.target as Element | null)?.closest('[data-muscle-id]');
     const id = el?.getAttribute('data-muscle-id') ?? null;
     if (id && id !== this.hoveredId) this.setHovered(id, event);
   };
 
   private readonly onPointerOut = (event: PointerEvent): void => {
+    if (this.holdHover) return;
     const related = event.relatedTarget as Element | null;
     const stillOnMuscle = related && related.closest && related.closest('[data-muscle-id]');
     if (!stillOnMuscle) this.setHovered(null, event);

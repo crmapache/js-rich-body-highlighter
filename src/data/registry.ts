@@ -1,52 +1,29 @@
-import type { BodyView, Gender, MuscleDefinition, MuscleGroup } from './types';
-import { FRONT_MUSCLES } from './muscles/front';
-import { BACK_MUSCLES } from './muscles/back';
+import type { BodyBuild, BodyView, Gender, MuscleDefinition } from './types';
+import { DEFAULT_BUILD } from '../core/constants';
+import { MUSCLES } from './generated/legacy';
+import { selectMuscles } from './load';
 
-/** The full default muscle registry (all genders and views). */
-export const MUSCLES: MuscleDefinition[] = [...FRONT_MUSCLES, ...BACK_MUSCLES];
+export { MUSCLES };
+export { MUSCLE_GROUPS } from './groups';
 
-/**
- * Canonical muscle groups, in head-to-toe display order. Every entry in the
- * built-in registry uses one of these. Handy for building legends, pickers, or
- * preset UIs without hard-coding the list.
- */
-export const MUSCLE_GROUPS: MuscleGroup[] = [
-  'neck',
-  'chest',
-  'shoulders',
-  'biceps',
-  'triceps',
-  'forearms',
-  'abs',
-  'obliques',
-  'serratus',
-  'upper_back',
-  'lats',
-  'lower_back',
-  'glutes',
-  'hip_flexors',
-  'quads',
-  'adductors',
-  'hamstrings',
-  'calves',
-  'tibialis',
-];
-
-const byId = new Map<string, MuscleDefinition>(MUSCLES.map((m) => [m.id, m]));
-
-/** Look up a muscle definition by id in the default registry. */
+/** Look up a muscle definition by id in the original synchronous registry. */
 export function getMuscle(id: string): MuscleDefinition | undefined {
-  return byId.get(id);
+  return MUSCLES.find((m) => m.id === id);
 }
 
 /**
- * Muscles for a given gender + view, from `registry` (defaults to the built-in
- * one). Male and female anatomy differ, so masks are filtered by both.
+ * Filter the original masks or a custom registry synchronously.
+ * Use loadMuscles(gender, view, build) for on-demand bundled masks.
  */
 export function getMuscles(
   gender: Gender,
   view: BodyView,
-  registry: MuscleDefinition[] = MUSCLES,
+  registry?: MuscleDefinition[],
+  build: BodyBuild = DEFAULT_BUILD,
 ): MuscleDefinition[] {
-  return registry.filter((m) => m.gender === gender && m.view === view);
+  if ((registry !== undefined && !Array.isArray(registry)) ||
+      (registry === undefined && build !== DEFAULT_BUILD)) {
+    throw new TypeError('[MuscleMap] Expected a registry array. Use loadMuscles(gender, view, build) for bundled masks.');
+  }
+  return selectMuscles(gender, view, build, registry ?? MUSCLES);
 }

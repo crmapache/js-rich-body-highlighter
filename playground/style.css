@@ -6,6 +6,7 @@
   --bg: #0f1115;
   --panel: #171a21;
   --panel-2: #1f232c;
+  --selected: #1b2740;
   --line: #2a2f3a;
   --text: #e7e9ee;
   --muted: #98a0ad;
@@ -18,6 +19,7 @@ body.theme-light {
   --bg: #e9edf3;
   --panel: #ffffff;
   --panel-2: #f1f4f9;
+  --selected: #e4edff;
   --line: #d7dde7;
   --text: #1a1f29;
   --muted: #5d6675;
@@ -142,9 +144,12 @@ body {
   background: transparent;
   color: var(--muted);
   border: 0;
-  padding: 7px 14px;
+  flex: 1;
+  padding: 7px 5px;
   cursor: pointer;
   font: inherit;
+  font-size: 13px;
+  text-transform: capitalize;
 }
 
 .seg button[aria-pressed="true"] {
@@ -180,7 +185,7 @@ body {
 
 .muscle-list button[aria-pressed="true"] {
   border-color: var(--accent);
-  background: #1b2740;
+  background: var(--selected);
 }
 
 .muscle-list .tag {
@@ -245,4 +250,27 @@ kbd {
   padding: 1px 6px;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 11px;
+}
+
+.map:has([role="status"]) {
+  width: min(100%, 410px);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  #app {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 55dvh 1fr;
+    height: 100dvh;
+  }
+
+  .panel {
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+
+  .map {
+    width: calc(min(30dvh, 85vw) * var(--zoom, 1));
+  }
 }

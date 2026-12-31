@@ -1,10 +1,15 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
+    "types": ["node"],
     "paths": {
       "js-rich-body-highlighter": ["./src/index.ts"],
+      "js-rich-body-highlighter/lazy": ["./src/lazy.ts"],
+      "js-rich-body-highlighter/vue": ["./src/vue/index.ts"],
+      "js-rich-body-highlighter/svelte": ["./src/svelte/index.ts"],
+      "js-rich-body-highlighter/web-component": ["./src/web-component/index.ts"],
       "js-rich-body-highlighter/react": ["./src/react/index.tsx"]
     }
   },
-  "include": ["playground", "demo"]
+  "include": ["playground", "demo", "e2e"]
 }

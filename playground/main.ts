@@ -1,26 +1,10 @@
-import {
-  MuscleMap,
-  MUSCLES,
-  getMuscles,
-  PX2MM,
-  type BodyView,
-  type Gender,
-  type Theme,
-  type MuscleDefinition,
-} from 'js-rich-body-highlighter';
+import { MuscleMap, PX2MM, type Theme, type MuscleDefinition } from 'js-rich-body-highlighter/lazy';
+import { bodies, type EditMuscle } from './bodies';
 
 const mapHost = document.getElementById('map') as HTMLDivElement;
 const panel = document.getElementById('panel') as HTMLElement;
 
-// Working copy of the registry so we can live-edit offsets/spread without
-// touching the real source. `spread` is an authoring aid (see applySpread).
-type EditMuscle = MuscleDefinition & { spread: number };
-
-const registry: EditMuscle[] = MUSCLES.map((m) => ({
-  ...m,
-  offset: { x: m.offset?.x ?? 0, y: m.offset?.y ?? 0 },
-  spread: 0,
-}));
+let registry: EditMuscle[] = [];
 
 function subpathCount(d: string): number {
   return (d.match(/[Mm]/g) ?? []).length;
@@ -52,44 +36,83 @@ function displayRegistry(): MuscleDefinition[] {
   return registry.map((m) => (m.spread ? { ...m, d: applySpread(m.d, m.spread) } : m));
 }
 
-let view: BodyView = 'back';
-let gender: Gender = 'female';
-let theme: Theme = 'dark';
+const url = new URL(location.href);
+const requested = url.searchParams.get('body') ?? 'female-back';
+const initial = bodies.find((b) => b.name === requested);
+let body = initial ?? bodies[0]!;
+let theme: Theme = url.searchParams.get('theme') === 'light' ? 'light' : 'dark';
 let selectedId: string | null = null;
-let baseIntensity = 55; // strength of non-selected masks (so you can see them)
-let selectedIntensity = 100; // strength of the selected mask
-let zoom = 4; // magnify the figure (with masks) for precise positioning
+let baseIntensity = 55;
+let selectedIntensity = 100;
+let zoom = 1;
+let map: MuscleMap | undefined;
+let revision = 0;
 
-const map = new MuscleMap(mapHost, {
-  view,
-  gender,
-  theme,
-  registry,
-  width: '100%',
-  hoverHighlight: true,
-  hoverIntensity: 80,
-  highlights: computeHighlights(),
-  onMuscleClick: (muscle) => selectMuscle(muscle.id),
-});
+function showMessage(message: string) {
+  mapHost.replaceChildren(el('p', { role: 'status' }, [message]));
+}
 
-function viewMuscles(): MuscleDefinition[] {
-  return getMuscles(gender, view, registry);
+// Switching while a mask module is loading must never put one body's paths
+// over another body. A missing asset is a valid draft state.
+async function openBody(next: typeof body, nextTheme = theme) {
+  const request = ++revision;
+  body = next;
+  theme = nextTheme;
+  applyTheme();
+  url.searchParams.set('body', body.name);
+  url.searchParams.set('theme', theme);
+  history.replaceState(null, '', url);
+  const bodySrc = body.image(theme);
+  if (!bodySrc) {
+    map?.destroy();
+    map = undefined;
+    registry = [];
+    selectedId = null;
+    showMessage(`Missing ${body.name}-${theme}.webp. Run npm run convert:bodies after exporting this view.`);
+    renderPanel();
+    return;
+  }
+  const muscles = await body.muscles();
+  if (revision !== request) return;
+  registry = muscles;
+  if (!registry.some((m) => m.id === selectedId)) selectedId = registry[0]?.id ?? null;
+  const options = {
+    view: body.view,
+    gender: body.gender,
+    theme,
+    bodySrc,
+    registry: displayRegistry(),
+    highlights: computeHighlights(),
+  };
+  if (map) {
+    map.update(options);
+  } else {
+    mapHost.replaceChildren();
+    map = new MuscleMap(mapHost, {
+      ...options,
+      width: '100%',
+      hoverHighlight: true,
+      hoverIntensity: 80,
+      onMuscleClick: (muscle) => selectMuscle(muscle.id),
+    });
+  }
+  renderPanel();
 }
 
 function computeHighlights() {
-  return viewMuscles().map((m) => ({
+  return registry.map((m) => ({
     id: m.id,
     intensity: m.id === selectedId ? selectedIntensity : baseIntensity,
   }));
 }
 
 function pushHighlights(): void {
-  map.update({ highlights: computeHighlights() });
+  map?.update({ highlights: computeHighlights() });
 }
 
 function rebuildPaths(): void {
   // New registry array reference triggers a path rebuild (picks up offsets/spread).
-  map.update({ registry: displayRegistry(), highlights: computeHighlights() });
+  map?.update({ registry: displayRegistry(), highlights: computeHighlights() });
 }
 
 function applyTheme(): void {
@@ -104,44 +127,15 @@ function applyZoom(): void {
 }
 
 function setZoom(next: number): void {
-  zoom = Math.min(5, Math.max(0.5, Math.round(next * 100) / 100));
+  zoom = Math.min(20, Math.max(0.5, Math.round(next * 100) / 100));
   applyZoom();
   renderPanel();
-}
-
-function selectFirstOfView(): void {
-  const first = viewMuscles()[0];
-  selectedId = first ? first.id : null;
 }
 
 function selectMuscle(id: string | null): void {
   selectedId = id;
   renderPanel();
   pushHighlights();
-}
-
-function setView(next: BodyView): void {
-  if (next === view) return;
-  view = next;
-  selectFirstOfView();
-  map.update({ view, highlights: computeHighlights() });
-  renderPanel();
-}
-
-function setGender(next: Gender): void {
-  if (next === gender) return;
-  gender = next;
-  selectFirstOfView();
-  map.update({ gender, highlights: computeHighlights() });
-  renderPanel();
-}
-
-function setTheme(next: Theme): void {
-  if (next === theme) return;
-  theme = next;
-  map.update({ theme });
-  applyTheme();
-  renderPanel();
 }
 
 // --- tiny DOM helper -------------------------------------------------------
@@ -169,7 +163,7 @@ function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-function seg<T extends string>(
+function seg<T>(
   current: T,
   options: Array<[label: string, value: T]>,
   onPick: (value: T) => void,
@@ -178,7 +172,10 @@ function seg<T extends string>(
     'div',
     { class: 'seg' },
     options.map(([label, value]) =>
-      el('button', { 'aria-pressed': current === value, onClick: () => onPick(value) }, [label]),
+      el('button', {
+        'aria-pressed': String(current === value),
+        onClick: () => onPick(value),
+      }, [label]),
     ),
   );
 }
@@ -186,15 +183,24 @@ function seg<T extends string>(
 // --- panel -----------------------------------------------------------------
 
 function renderPanel(): void {
+  const { gender, build, view } = body;
+  const order = ['ectomorph', 'mesomorph', 'endomorph'];
+  const builds = bodies.filter((b) => b.gender === gender && b.view === view)
+    .sort((a, b) => order.indexOf(a.build) - order.indexOf(b.build));
+  const genders = bodies.filter((b) => b.build === build && b.view === view)
+    .sort((a, b) => b.gender.localeCompare(a.gender));
+  const views = bodies.filter((b) => b.gender === gender && b.build === build);
   const selected = selectedId ? registry.find((m) => m.id === selectedId) ?? null : null;
   panel.replaceChildren(
     el('h1', {}, [
       'js-rich-body-highlighter',
       el('small', {}, ['mask playground']),
     ]),
-    group('Gender', seg(gender, [['Male', 'male'], ['Female', 'female']], setGender)),
-    group('View', seg(view, [['Front', 'front'], ['Back', 'back']], setView)),
-    group('Theme', seg(theme, [['Light', 'light'], ['Dark', 'dark']], setTheme)),
+    group('Gender', seg(body, genders.map((b) => [b.gender, b]), openBody)),
+    group(body.ready ? 'Build' : 'Build · in progress',
+      seg(body, builds.map((b) => [b.build, b]), openBody)),
+    group('View', seg(body, views.map((b) => [b.view, b]), openBody)),
+    group('Theme', seg<Theme>(theme, [['Light', 'light'], ['Dark', 'dark']], (t) => openBody(body, t))),
     zoomGroup(),
     muscleListGroup(),
     selectedGroup(selected),
@@ -218,16 +224,16 @@ function zoomGroup(): HTMLElement {
 }
 
 function muscleListGroup(): HTMLElement {
-  const muscles = viewMuscles();
+  const muscles = registry;
   const items: Array<Node | string> = muscles.length
     ? muscles.map((m) =>
         el(
           'button',
-          { 'aria-pressed': m.id === selectedId, onClick: () => selectMuscle(m.id) },
+          { 'aria-pressed': String(m.id === selectedId), onClick: () => selectMuscle(m.id) },
           [el('span', {}, [m.name]), el('span', { class: 'tag' }, [m.group])],
         ),
       )
-    : [el('div', { class: 'empty' }, [`No ${gender} ${view} masks yet.`])];
+    : [el('div', { class: 'empty' }, [`No ${body.name} masks loaded.`])];
 
   return el('div', { class: 'group' }, [
     el('span', { class: 'label' }, [`Muscles (${muscles.length})`]),
@@ -337,7 +343,7 @@ function hintGroup(): HTMLElement {
       el('kbd', {}, ['←↑↓→']),
       ' (1px), hold ',
       el('kbd', {}, ['Shift']),
-      ' for 10px. Masks are per gender + view; theme just swaps the image.',
+      ' for 10px. Edits are kept per body and view until reload.',
     ]),
   ]);
 }
@@ -359,7 +365,7 @@ function updateReadout(m: EditMuscle): void {
 // --- keyboard nudging ------------------------------------------------------
 
 window.addEventListener('keydown', (e) => {
-  if (!selectedId) return;
+  if (!selectedId || e.target instanceof HTMLInputElement) return;
   const step = e.shiftKey ? 10 : 1;
   let dx = 0;
   let dy = 0;
@@ -389,7 +395,11 @@ window.addEventListener('keydown', (e) => {
 
 // --- init ------------------------------------------------------------------
 
-selectFirstOfView();
-applyTheme();
 applyZoom();
-renderPanel();
+if (initial) {
+  void openBody(initial);
+} else {
+  applyTheme();
+  showMessage(`Unknown body "${requested}". Pick a body in the panel.`);
+  renderPanel();
+}

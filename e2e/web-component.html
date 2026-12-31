@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Web component e2e</title>
+  </head>
+  <body>
+    <script type="module">
+      import 'js-rich-body-highlighter/web-component';
+      import { controls, initial, options } from './fixture';
+      const map = document.createElement('muscle-map');
+      function update(next) {
+        for (const [key, value] of Object.entries(next)) {
+          if (map.getAttribute(key) !== value) map.setAttribute(key, value);
+        }
+      }
+      update(initial);
+      map.setAttribute('width', options.width);
+      map.setAttribute('hover-intensity', options.hoverIntensity);
+      map.highlights = options.highlights;
+      map.addEventListener('muscleenter', (event) => options.onMuscleEnter(event.detail.muscle));
+      map.addEventListener('muscleleave', options.onMuscleLeave);
+      map.addEventListener('muscleclick', (event) => options.onMuscleClick(event.detail.muscle));
+      document.body.append(map);
+      controls(update);
+    </script>
+  </body>
+</html>

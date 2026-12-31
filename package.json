@@ -36,6 +36,9 @@
   "types": "./dist/index.d.ts",
   "typesVersions": {
     "*": {
+      "lazy": [
+        "./dist/lazy.d.ts"
+      ],
       "react": [
         "./dist/react/index.d.ts"
       ],
@@ -54,6 +57,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./lazy": {
+      "types": "./dist/lazy.d.ts",
+      "import": "./dist/lazy.js"
     },
     "./react": {
       "types": "./dist/react/index.d.ts",
@@ -77,14 +84,16 @@
     "dist"
   ],
   "scripts": {
-    "dev": "vite",
-    "dev:demo": "vite --config vite.demo.config.ts",
-    "dev:e2e": "vite --config e2e/vite.config.ts",
-    "build": "tsup",
-    "build:demo": "vite build --config vite.demo.config.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.playground.json",
+    "dev": "node scripts/catalog.mjs && vite",
+    "dev:demo": "node scripts/catalog.mjs && vite --config vite.demo.config.ts",
+    "dev:e2e": "node scripts/catalog.mjs && vite --config e2e/vite.config.ts",
+    "build": "node scripts/catalog.mjs && tsup",
+    "build:demo": "node scripts/catalog.mjs && vite build --config vite.demo.config.ts",
+    "typecheck": "node scripts/catalog.mjs && tsc --noEmit && tsc --noEmit -p tsconfig.playground.json",
     "convert:bodies": "node scripts/convert-bodies.mjs",
-    "prepublishOnly": "npm run build"
+    "test:e2e": "playwright test --config e2e/playwright.config.ts",
+    "prepublishOnly": "npm run build",
+    "docs:builds": "node scripts/preview-builds.mjs"
   },
   "peerDependencies": {
     "react": ">=18",
@@ -103,10 +112,13 @@
     }
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@sveltejs/vite-plugin-svelte": "^7.1.2",
+    "@types/node": "^22.20.8",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.3",
+    "body-highlighter-legacy": "npm:js-rich-body-highlighter@0.2.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "sharp": "^0.35.2",

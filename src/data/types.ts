@@ -1,3 +1,6 @@
+import type { BodyBuild } from '../assets/catalog.generated';
+export type { BodyBuild };
+
 export type BodyView = 'front' | 'back';
 
 export type Gender = 'male' | 'female';
@@ -51,6 +54,8 @@ export interface MuscleDefinition {
   group: MuscleGroup;
   /** Which body the mask is drawn for (male and female anatomy differ). */
   gender: Gender;
+  /** In a custom registry, untagged masks can be used for any build. */
+  build?: BodyBuild;
   /** Anatomical side (the person's side), or null for midline muscles. */
   side: MuscleSide;
   /** Which body view this mask belongs to. */

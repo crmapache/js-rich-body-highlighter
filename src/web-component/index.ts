@@ -1,10 +1,11 @@
 import { MuscleMap as Core } from '../core/MuscleMap';
 import type { BodySrc, Highlight, MuscleEventTarget, MuscleMapOptions } from '../core/types';
-import type { BodyView, Gender, MuscleDefinition, Theme } from '../data/types';
+import type { BodyBuild, BodyView, Gender, MuscleDefinition, Theme } from '../data/types';
 
 const OBSERVED = [
   'view',
   'gender',
+  'build',
   'theme',
   'color',
   'blend-mode',
@@ -34,6 +35,7 @@ export class MuscleMapElement extends HTMLElement {
   }
 
   private map: Core | null = null;
+  private queued = false;
   private _highlights: Highlight[] = [];
   private _registry: MuscleDefinition[] | undefined;
   private _bodySrc: BodySrc | undefined;
@@ -50,7 +52,18 @@ export class MuscleMapElement extends HTMLElement {
   }
 
   attributeChangedCallback(): void {
-    this.map?.update(this.options());
+    // A framework may set gender and build in separate DOM calls. Resolve the
+    // pair once, without starting a request for an intermediate selection.
+    if (!this.map || this.queued) return;
+    this.queued = true;
+    queueMicrotask(() => {
+      this.queued = false;
+      this.map?.update(this.options());
+    });
+  }
+
+  get ready(): Promise<void> {
+    return Promise.resolve().then(() => this.map?.ready);
   }
 
   get highlights(): Highlight[] {
@@ -87,11 +100,12 @@ export class MuscleMapElement extends HTMLElement {
       onMuscleClick: (m, e) => this.emit('muscleclick', m, e),
     };
     const view = this.getAttribute('view');
-    if (view) o.view = view as BodyView;
+    o.view = (view ?? undefined) as BodyView | undefined;
     const gender = this.getAttribute('gender');
-    if (gender) o.gender = gender as Gender;
+    o.gender = (gender ?? undefined) as Gender | undefined;
+    o.build = (this.getAttribute('build') ?? undefined) as BodyBuild | undefined;
     const theme = this.getAttribute('theme');
-    if (theme) o.theme = theme as Theme;
+    o.theme = (theme ?? undefined) as Theme | undefined;
     const color = this.getAttribute('color');
     if (color) o.color = color;
     const blend = this.getAttribute('blend-mode');
@@ -130,6 +144,7 @@ export type {
   MuscleGroup,
   MuscleSide,
   MuscleOffset,
+  BodyBuild,
   BodyView,
   Gender,
   Theme,

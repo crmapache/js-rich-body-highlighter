@@ -3,7 +3,7 @@ import type { PropType, Ref } from 'vue';
 import { MuscleMap as Core } from '../core/MuscleMap';
 import { pickOptions } from '../core/options';
 import type { BodySrc, Highlight, MuscleEventTarget, MuscleMapOptions } from '../core/types';
-import type { BodyView, Gender, MuscleDefinition, Theme } from '../data/types';
+import type { BodyBuild, BodyView, Gender, MuscleDefinition, Theme } from '../data/types';
 
 type MuscleHandler = (muscle: MuscleEventTarget, event?: MouseEvent) => void;
 
@@ -16,6 +16,7 @@ export const MuscleMap = defineComponent({
   name: 'MuscleMap',
   props: {
     view: { type: String as PropType<BodyView>, default: undefined },
+    build: { type: String as PropType<BodyBuild>, default: undefined },
     gender: { type: String as PropType<Gender>, default: undefined },
     theme: { type: String as PropType<Theme>, default: undefined },
     highlights: { type: Array as PropType<Highlight[]>, default: undefined },
@@ -63,6 +64,7 @@ export type {
   MuscleGroup,
   MuscleSide,
   MuscleOffset,
+  BodyBuild,
   BodyView,
   Gender,
   Theme,

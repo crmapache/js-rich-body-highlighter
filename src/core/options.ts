@@ -6,6 +6,7 @@ import type { MuscleMapOptions } from './types';
 const OPTION_KEY_SET = {
   view: 1,
   gender: 1,
+  build: 1,
   theme: 1,
   highlights: 1,
   width: 1,

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Core e2e</title>
+  </head>
+  <body>
+    <div id="host"></div>
+    <script type="module">
+      import { MuscleMap } from 'js-rich-body-highlighter/lazy';
+      import { controls, initial, options } from './fixture';
+      const map = new MuscleMap(document.getElementById('host'), { ...options, ...initial });
+      controls((next) => map.update(next));
+    </script>
+  </body>
+</html>

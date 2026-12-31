@@ -1,24 +1,39 @@
-import type { BodyView, Gender, Theme } from '../data/types';
+import type { BodyBuild, BodyView, Gender, Theme } from '../data/types';
+import { DEFAULT_BUILD } from '../core/constants';
+import { catalog } from './catalog.generated';
 
-// The 8 default bodies bundled with the package: male/female x front/back x
-// light/dark, keyed `${gender}-${view}-${theme}`. Each is referenced via
-// `new URL(..., import.meta.url)` so downstream bundlers (Vite/webpack5/Rollup)
-// re-emit it; tsup copies them into dist/bodies. WebP keeps the whole set ~0.66 MB.
-const BODIES: Record<string, string> = {
-  'male-front-light': new URL('./bodies/male-front-light.webp', import.meta.url).href,
-  'male-back-light': new URL('./bodies/male-back-light.webp', import.meta.url).href,
-  'female-front-light': new URL('./bodies/female-front-light.webp', import.meta.url).href,
-  'female-back-light': new URL('./bodies/female-back-light.webp', import.meta.url).href,
-  'male-front-dark': new URL('./bodies/male-front-dark.webp', import.meta.url).href,
-  'male-back-dark': new URL('./bodies/male-back-dark.webp', import.meta.url).href,
-  'female-front-dark': new URL('./bodies/female-front-dark.webp', import.meta.url).href,
-  'female-back-dark': new URL('./bodies/female-back-dark.webp', import.meta.url).href,
-};
+type Selection = { gender: Gender; view: BodyView; build: BodyBuild };
 
-/** All bundled body image URLs, keyed `${gender}-${view}-${theme}`. */
-export const DEFAULT_BODIES: Readonly<Record<string, string>> = BODIES;
+const bodies: Record<string, string> = {};
+for (const theme of ['light', 'dark'] as const) {
+  for (const body of catalog) {
+    if (body.build === DEFAULT_BUILD) {
+      bodies[`${body.gender}-${body.view}-${theme}`] = body[theme];
+    }
+  }
+}
 
-/** Resolve the bundled body image for a gender/view/theme combination. */
-export function defaultBody(gender: Gender, view: BodyView, theme: Theme): string {
-  return BODIES[`${gender}-${view}-${theme}`] ?? BODIES['male-front-light']!;
+/** Legacy 0.2.0 URLs for mesomorphs only. Use defaultBody for any build. */
+export const DEFAULT_BODIES: Readonly<Record<string, string>> = bodies;
+
+/** Ready builds for a gender, in display order. */
+export function availableBuilds(gender: Gender): BodyBuild[] {
+  return catalog.filter((b) => b.gender === gender && b.view === 'front').map((b) => b.build);
+}
+
+export function bodyFor({ gender, view, build }: Selection) {
+  const entry = catalog.find((b) => b.gender === gender && b.view === view && b.build === build);
+  if (!entry) throw new RangeError(`[MuscleMap] No body available for ${gender} ${view} ${build}`);
+  return entry;
+}
+
+/** Resolve a bundled body image. An unavailable body must never show someone else. */
+export function defaultBody(
+  gender: Gender,
+  view: BodyView,
+  theme: Theme,
+  build: BodyBuild = DEFAULT_BUILD,
+): string {
+  if (theme !== 'light' && theme !== 'dark') throw new RangeError(`[MuscleMap] Unknown theme ${theme}`);
+  return bodyFor({ gender, view, build })[theme];
 }

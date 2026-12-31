@@ -7,6 +7,7 @@ const resolvePath = (p: string) => fileURLToPath(new URL(p, import.meta.url));
  * dogfood exactly what consumers import (and pick up changes instantly).
  */
 export const libraryAlias = {
+  'js-rich-body-highlighter/lazy': resolvePath('./src/lazy.ts'),
   'js-rich-body-highlighter/react': resolvePath('./src/react/index.tsx'),
   'js-rich-body-highlighter/vue': resolvePath('./src/vue/index.ts'),
   'js-rich-body-highlighter/svelte': resolvePath('./src/svelte/index.ts'),

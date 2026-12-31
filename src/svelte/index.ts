@@ -37,6 +37,7 @@ export type {
   MuscleGroup,
   MuscleSide,
   MuscleOffset,
+  BodyBuild,
   BodyView,
   Gender,
   Theme,

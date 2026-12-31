@@ -1,4 +1,4 @@
-import type { BodyView, Gender, MuscleDefinition, MuscleGroup, Theme } from '../data/types';
+import type { BodyBuild, BodyView, Gender, MuscleDefinition, MuscleGroup, Theme } from '../data/types';
 
 export interface Highlight {
   /** Target one registry mask by its id. */
@@ -36,6 +36,8 @@ export interface MuscleMapOptions {
   view?: BodyView;
   /** Which body to render. Default `'male'`. */
   gender?: Gender;
+  /** Body proportions. Defaults to the original 'mesomorph' illustrations. */
+  build?: BodyBuild;
   /** Light or dark body illustration. Default `'light'`. */
   theme?: Theme;
   /** Data-driven highlights. */
@@ -56,7 +58,7 @@ export interface MuscleMapOptions {
   hoverColor?: string;
   /** Override the body image(s). Defaults to the bundled illustration. */
   bodySrc?: BodySrc;
-  /** Custom registry. Defaults to the built-in `MUSCLES`. */
+  /** Override the masks. Entries may target a single build or all builds. */
   registry?: MuscleDefinition[];
   /** Extra class applied to the root `<svg>`. */
   className?: string;

@@ -1,13 +1,14 @@
 import { defineConfig } from 'tsup';
-import { cpSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
+import { cpSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { assetDir, readBodies, themes } from './scripts/bodies.mjs';
 
-const ASSET_SRC = 'src/assets/bodies';
 const ASSET_OUT = 'dist/bodies';
 
 export default defineConfig({
   entry: {
     index: 'src/index.ts',
+    lazy: 'src/lazy.ts',
     'react/index': 'src/react/index.tsx',
     'vue/index': 'src/vue/index.ts',
     'svelte/index': 'src/svelte/index.ts',
@@ -30,11 +31,12 @@ export default defineConfig({
   // leaves the string verbatim but does not copy the file, so we copy the bodies
   // into dist/bodies next to the chunk that resolves them. Keeps the JS engine light.
   async onSuccess() {
-    if (!existsSync(ASSET_SRC)) return;
     mkdirSync(ASSET_OUT, { recursive: true });
-    for (const file of readdirSync(ASSET_SRC)) {
-      if (file.toLowerCase().endsWith('.webp')) {
-        cpSync(join(ASSET_SRC, file), join(ASSET_OUT, file));
+    for (const body of readBodies()) {
+      if (!body.ready) continue;
+      for (const theme of themes) {
+        const file = `${body.name}-${theme}.webp`;
+        cpSync(join(assetDir, file), join(ASSET_OUT, file));
       }
     }
   },

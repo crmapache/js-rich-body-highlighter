@@ -1,4 +1,4 @@
-import type { BodyView, Gender, Theme } from '../data/types';
+import type { BodyBuild, BodyView, Gender, Theme } from '../data/types';
 
 /** Pixels -> millimeters at 96 DPI. 1px === this many viewBox units. */
 export const PX2MM = 25.4 / 96; // ≈ 0.2645833
@@ -21,6 +21,7 @@ export const DEFAULT_COLOR = '#ff0000';
 export const DEFAULT_BLEND_MODE = 'multiply';
 export const DEFAULT_VIEW: BodyView = 'front';
 export const DEFAULT_GENDER: Gender = 'male';
+export const DEFAULT_BUILD: BodyBuild = 'mesomorph';
 export const DEFAULT_THEME: Theme = 'light';
 export const DEFAULT_HOVER_INTENSITY = 35;
 

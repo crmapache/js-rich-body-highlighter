@@ -1,29 +1,12 @@
-import { StrictMode, useState } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MuscleMap, type BodyView, type MuscleEventTarget } from 'js-rich-body-highlighter/react';
+import { MuscleMap } from 'js-rich-body-highlighter/react';
+import { controls, initial, options } from './fixture';
 
 function App() {
-  const [view, setView] = useState<BodyView>('back');
-  return (
-    <div>
-      <button id="toggle" onClick={() => setView((v) => (v === 'back' ? 'front' : 'back'))}>
-        toggle view
-      </button>
-      <pre id="out"></pre>
-      <MuscleMap
-        gender="female"
-        view={view}
-        width={300}
-        highlights={[
-          { group: 'lats', intensity: 70 },
-          { group: 'glutes', intensity: 50 },
-        ]}
-        onMuscleClick={(m: MuscleEventTarget) => {
-          document.getElementById('out')!.textContent = JSON.stringify(m);
-        }}
-      />
-    </div>
-  );
+  const [selection, setSelection] = useState(initial);
+  useEffect(() => controls(setSelection), []);
+  return <MuscleMap {...options} {...selection} />;
 }
 
 createRoot(document.getElementById('app')!).render(

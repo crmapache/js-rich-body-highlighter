@@ -1,23 +1,10 @@
 <script>
+  import { onMount } from 'svelte';
   import { muscleMap } from 'js-rich-body-highlighter/svelte';
+  import { controls, initial, options } from './fixture';
 
-  let view = 'back';
-  let out = '';
-
-  $: options = {
-    gender: 'female',
-    view,
-    width: 300,
-    highlights: [
-      { group: 'lats', intensity: 70 },
-      { group: 'glutes', intensity: 50 },
-    ],
-    onMuscleClick: (m) => {
-      out = JSON.stringify(m);
-    },
-  };
+  let selection = initial;
+  onMount(() => controls((next) => { selection = next; }));
 </script>
 
-<button id="toggle" on:click={() => (view = view === 'back' ? 'front' : 'back')}>toggle view</button>
-<pre id="out">{out}</pre>
-<div use:muscleMap={options}></div>
+<div use:muscleMap={{ ...options, ...selection }}></div>

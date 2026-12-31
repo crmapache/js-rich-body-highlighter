@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties, ReactElement } from 'react';
+import { pickOptions } from '../core/options';
 import { MuscleMap as MuscleMapCore } from '../core/MuscleMap';
 import type { MuscleMapOptions } from '../core/types';
 
@@ -10,39 +11,12 @@ export interface MuscleMapProps extends MuscleMapOptions {
   style?: CSSProperties;
 }
 
-// Every option key is forwarded to the core engine. The `satisfies Record<...>`
-// makes this EXHAUSTIVE: add an option to MuscleMapOptions and forget it here, and
-// this fails to compile, so the wrapper can never silently drop a prop. `className`
-// is deliberately excluded: in React it styles the wrapper element, not the <svg>.
-const OPTION_KEY_SET = {
-  view: true,
-  gender: true,
-  theme: true,
-  highlights: true,
-  width: true,
-  height: true,
-  color: true,
-  blendMode: true,
-  hoverHighlight: true,
-  hoverIntensity: true,
-  hoverColor: true,
-  bodySrc: true,
-  registry: true,
-  onMuscleEnter: true,
-  onMuscleLeave: true,
-  onMuscleClick: true,
-} satisfies Record<Exclude<keyof MuscleMapOptions, 'className'>, true>;
-
-const OPTION_KEYS = Object.keys(OPTION_KEY_SET) as Array<keyof typeof OPTION_KEY_SET>;
-
+// React applies className to the wrapper. Forward every other engine option,
+// including undefined so removing a prop restores its default.
 function toOptions(props: MuscleMapProps): MuscleMapOptions {
-  const out: MuscleMapOptions = {};
-  for (const key of OPTION_KEYS) {
-    // Forward every key, including `undefined`, so the engine can reset a prop
-    // to its default when it goes from a value back to undefined (declarative).
-    (out as Record<string, unknown>)[key] = props[key];
-  }
-  return out;
+  const options = pickOptions(props as unknown as Record<string, unknown>);
+  delete options.className;
+  return options;
 }
 
 /**
@@ -83,6 +57,7 @@ export type {
   MuscleGroup,
   MuscleSide,
   MuscleOffset,
+  BodyBuild,
   BodyView,
   Gender,
   Theme,
