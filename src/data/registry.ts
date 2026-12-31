@@ -11,6 +11,7 @@ export const MUSCLES: MuscleDefinition[] = [...FRONT_MUSCLES, ...BACK_MUSCLES];
  * preset UIs without hard-coding the list.
  */
 export const MUSCLE_GROUPS: MuscleGroup[] = [
+  'neck',
   'chest',
   'shoulders',
   'biceps',
@@ -18,13 +19,17 @@ export const MUSCLE_GROUPS: MuscleGroup[] = [
   'forearms',
   'abs',
   'obliques',
+  'serratus',
   'upper_back',
   'lats',
   'lower_back',
   'glutes',
+  'hip_flexors',
   'quads',
+  'adductors',
   'hamstrings',
   'calves',
+  'tibialis',
 ];
 
 const byId = new Map<string, MuscleDefinition>(MUSCLES.map((m) => [m.id, m]));

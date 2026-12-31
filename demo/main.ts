@@ -31,14 +31,14 @@ interface Preset {
 // how much. Targeting by `group` (not mask id) is the whole point: one entry
 // covers both bodies and both genders.
 const PRESETS: Preset[] = [
-  { label: 'Full body', primary: ['chest', 'lats', 'quads', 'glutes'], secondary: ['shoulders', 'upper_back', 'hamstrings', 'abs'], tertiary: ['biceps', 'triceps', 'forearms', 'lower_back', 'obliques', 'calves'] },
-  { label: 'Push', primary: ['chest'], secondary: ['shoulders', 'triceps'] },
+  { label: 'Full body', primary: ['chest', 'lats', 'quads', 'glutes'], secondary: ['shoulders', 'upper_back', 'hamstrings', 'adductors', 'abs'], tertiary: ['neck', 'biceps', 'triceps', 'forearms', 'lower_back', 'obliques', 'serratus', 'hip_flexors', 'calves', 'tibialis'] },
+  { label: 'Push', primary: ['chest'], secondary: ['shoulders', 'triceps'], tertiary: ['serratus'] },
   { label: 'Pull', primary: ['lats'], secondary: ['upper_back', 'biceps'], tertiary: ['forearms'] },
-  { label: 'Legs', primary: ['quads', 'glutes'], secondary: ['hamstrings'], tertiary: ['calves'] },
+  { label: 'Legs', primary: ['quads', 'glutes'], secondary: ['hamstrings', 'adductors'], tertiary: ['hip_flexors', 'calves', 'tibialis'] },
   { label: 'Chest + Triceps', primary: ['chest'], secondary: ['triceps'], tertiary: ['shoulders'] },
   { label: 'Back + Biceps', primary: ['lats'], secondary: ['upper_back', 'biceps'], tertiary: ['lower_back', 'forearms'] },
   { label: 'Shoulders + Arms', primary: ['shoulders'], secondary: ['biceps', 'triceps'], tertiary: ['forearms'] },
-  { label: 'Core', primary: ['abs'], secondary: ['obliques'], tertiary: ['lower_back'] },
+  { label: 'Core', primary: ['abs'], secondary: ['obliques'], tertiary: ['serratus', 'lower_back', 'hip_flexors'] },
   { label: 'Upper body', primary: ['chest', 'lats'], secondary: ['shoulders', 'upper_back'], tertiary: ['biceps', 'triceps', 'forearms'] },
 ];
 

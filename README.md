@@ -20,8 +20,9 @@ three-dimensional rather than painted flat. That richer look is the whole point.
 - **Wrappers** for React, Vue, Svelte, and a `<muscle-map>` Web Component (which
   also covers Angular and anything else). Each framework runtime is an _optional_
   peer dependency, so you never pull in one you don't use.
-- **Full body set**: male + female, front + back, light + dark, with 14 muscle
-  groups masked on each view.
+- **Full body set**: male + female, front + back, light + dark, with 19 muscle
+  groups. Every mask follows the drawn contour of its muscle, and neighboring
+  masks share an edge.
 - **Data-driven**: highlight by muscle **group** (or individual mask id), each
   with its own intensity (0–100) and optional color.
 - **Adaptive size** for free: image and masks share one SVG `viewBox`, so sizing
@@ -138,8 +139,12 @@ muscle highlights it too (`hoverHighlight`, `hoverIntensity`, optional
 
 ### Muscle groups
 
-`chest`, `shoulders`, `biceps`, `triceps`, `forearms`, `abs`, `obliques`,
-`upper_back`, `lats`, `lower_back`, `glutes`, `quads`, `hamstrings`, `calves`.
+`neck`, `chest`, `shoulders`, `biceps`, `triceps`, `forearms`, `abs`, `obliques`,
+`serratus`, `upper_back`, `lats`, `lower_back`, `glutes`, `hip_flexors`, `quads`,
+`adductors`, `hamstrings`, `calves`, `tibialis`.
+
+A group lights up on every view where the muscle is visible: `lats` and `triceps`
+also show on the front, `obliques` and `quads` also show on the back.
 
 Exported as `MUSCLE_GROUPS` (in head-to-toe order) for building legends, pickers,
 or presets.
@@ -175,11 +180,11 @@ or presets.
 
 ## Bundle & images
 
-The 8 bodies are WebP, ~0.66 MB **total** (≈100 KB each). They are referenced
+The 8 bodies are WebP, ~1 MB **total** (100-170 KB each). They are referenced
 with `new URL('./bodies/<file>', import.meta.url)`, which modern bundlers
 (Vite / webpack 5 / Rollup) emit as **separate asset files — not inlined into your
-JS bundle**. At runtime only the single visible body is fetched (~100 KB), not the
-whole set. The JS engine itself is ~30 KB gzipped.
+JS bundle**. At runtime only the single visible body is fetched (~130 KB), not the
+whole set. The JS engine with all masks is ~50 KB gzipped.
 
 To keep images out of your build entirely (e.g. serve from a CDN), pass
 `bodySrc` (a single URL, or `{ front, back }`); it wins over the bundled default.

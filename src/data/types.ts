@@ -11,6 +11,7 @@ export type MuscleSide = 'left' | 'right' | null;
  * allowed (the `string & {}` keeps editor autocomplete for the known set).
  */
 export type MuscleGroup =
+  | 'neck'
   | 'chest'
   | 'lats'
   | 'upper_back'
@@ -25,6 +26,10 @@ export type MuscleGroup =
   | 'glutes'
   | 'calves'
   | 'obliques'
+  | 'serratus'
+  | 'hip_flexors'
+  | 'adductors'
+  | 'tibialis'
   | (string & {});
 
 /** Per-mask nudge in source image pixels (1px === PX2MM viewBox units). */
