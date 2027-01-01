@@ -52,6 +52,41 @@ try {
     await Promise.all(renders);
   });
   await page.locator('main').screenshot({ path: 'docs/builds.png' });
+
+  await page.evaluate(async () => {
+    const { MuscleMap, MUSCLE_GROUPS } = await import('/src/lazy.ts');
+    document.querySelector('main').remove();
+    const chart = document.body.appendChild(document.createElement('main'));
+    const load = Object.fromEntries(MUSCLE_GROUPS.map((group, i) => [group, (i * 37) % 90 + 10]));
+    const week = MUSCLE_GROUPS.map((group) => ({ group, intensity: load[group] }));
+    const colorScale = ['#ffe08a', '#f8961e', '#d00000'];
+    const cards = [
+      ['Color scale', { highlights: week, colorScale }],
+      ['Left and right', {
+        targetBy: 'group-side', highlights: [
+          { group: 'shoulders', side: 'left', intensity: 90 },
+          { group: 'shoulders', side: 'right', intensity: 70, color: '#2f6fed' },
+          { group: 'quads', side: 'right', intensity: 80, color: '#f8961e' },
+          { group: 'hamstrings', side: 'right', intensity: 80, color: '#f8961e' },
+        ],
+      }],
+      ['Selection', {
+        theme: 'dark', highlights: week, colorScale, selection: 'multiple',
+        defaultSelected: [{ group: 'chest' }, { group: 'lats' }, { group: 'glutes' }],
+      }],
+    ];
+    const renders = cards.map(([title, options]) => {
+      const card = chart.appendChild(document.createElement('article'));
+      card.textContent = title;
+      const host = card.appendChild(document.createElement('div'));
+      host.style.marginTop = '10px';
+      if (options.theme === 'dark') card.style.cssText = 'background:#15171c;color:#eef1f6;border-color:#15171c';
+      return new MuscleMap(host, { view: 'both', crop: 'body', height: 300, ...options }).ready;
+    });
+    for (const card of chart.children) Object.assign(card.style, { width: '330px', textTransform: 'none' });
+    await Promise.all(renders);
+  });
+  await page.locator('main').screenshot({ path: 'docs/options.png' });
 } finally {
   await browser?.close();
   await server.close();

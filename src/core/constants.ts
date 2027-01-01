@@ -24,6 +24,7 @@ export const DEFAULT_GENDER: Gender = 'male';
 export const DEFAULT_BUILD: BodyBuild = 'mesomorph';
 export const DEFAULT_THEME: Theme = 'light';
 export const DEFAULT_HOVER_INTENSITY = 35;
+export const DEFAULT_SELECTED_OUTLINE = '#2563eb';
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 export const XLINK_NS = 'http://www.w3.org/1999/xlink';

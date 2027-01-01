@@ -7,6 +7,7 @@
       "js-rich-body-highlighter/lazy": ["./src/lazy.ts"],
       "js-rich-body-highlighter/vue": ["./src/vue/index.ts"],
       "js-rich-body-highlighter/svelte": ["./src/svelte/index.ts"],
+      "js-rich-body-highlighter/web-component/define": ["./src/web-component/define.ts"],
       "js-rich-body-highlighter/web-component": ["./src/web-component/index.ts"],
       "js-rich-body-highlighter/react": ["./src/react/index.tsx"]
     }

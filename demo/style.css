@@ -215,20 +215,64 @@ body.theme-light .seg {
   box-shadow: 0 8px 24px rgba(255, 59, 59, 0.3);
 }
 
-/* --- bodies side by side -------------------------------------------------- */
+/* --- what is selected ----------------------------------------------------- */
 
-.bodies {
+.picked {
   display: flex;
+  align-items: center;
   justify-content: center;
-  gap: clamp(8px, 1.8vw, 18px);
+  gap: 10px;
+  min-height: 36px; /* fits the pill, so the first selection does not nudge the page */
+  margin-bottom: clamp(8px, 1.6vw, 16px);
+}
+
+.picked-name {
+  --pad-y: 6px;
+  padding: var(--pad-y) 16px;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--muted);
+  transition: color 0.16s, background 0.16s;
+}
+
+.picked-name.on {
+  background: rgba(43, 108, 255, 0.12);
+  border-color: rgba(43, 108, 255, 0.22);
+  color: var(--ink);
+}
+
+.link {
+  --pad-y: 6px;
+  padding: var(--pad-y) 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--ink);
+}
+
+/* --- map and its options -------------------------------------------------- */
+
+.workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  align-items: start;
+  gap: 20px;
 }
 
 .body-card {
-  position: relative;
   margin: 0;
-  width: min(280px, calc(50% - 4px));
   min-width: 0;
-  padding: clamp(10px, 1.8vw, 18px);
+  padding: clamp(12px, 2vw, 22px);
   border-radius: 22px;
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
   border: 1px solid var(--line);
@@ -245,58 +289,93 @@ body.theme-light .body-card {
     inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
-.map {
-  width: 100%;
-  border-radius: 12px;
-  overflow: hidden;
+/* One view or a close-up is taller than the pair. Keep all of them in one window. */
+.map svg {
+  max-height: min(640px, 78vh);
 }
 
-/* Smoothly cross-fade muscle intensity when presets change. */
-.map path {
-  transition: opacity 0.35s ease, fill 0.2s ease;
-}
-
-.body-card figcaption {
-  margin-top: 10px;
-  text-align: center;
-  font-size: 12.5px;
-  letter-spacing: 0.4px;
-  color: var(--muted);
-}
-
-.hover-bar {
+.legend {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px; /* fits the pill, so the first hover does not nudge the page */
-  margin-bottom: clamp(8px, 1.6vw, 16px);
-}
-
-.hover-name {
-  display: block;
-  --pad-y: 6px;
-  padding: var(--pad-y) 16px;
-  border-radius: 999px;
-  font-size: 13px;
-  text-align: center;
-  background: transparent;
-  border: 1px solid transparent;
+  gap: 10px;
+  margin-top: 14px;
+  font-size: 12.5px;
   color: var(--muted);
-  transition: color 0.16s, background 0.16s;
 }
 
-.hover-name.on {
-  background: rgba(43, 108, 255, 0.12);
-  border-color: rgba(43, 108, 255, 0.22);
-  color: var(--ink);
+.legend[hidden] {
+  display: none;
+}
+
+.legend-bar {
+  width: 140px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.panel {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.option {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.option-name {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.option .seg button {
+  flex: 1;
+  padding-inline: 4px;
+}
+
+.code-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 6px;
+}
+
+.code-head .option-name {
+  margin-right: auto;
+}
+
+.code {
+  margin: 0;
+  max-height: 330px;
+  overflow: auto;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.code:focus-visible {
+  outline: 2px solid #2b6cff;
+  outline-offset: 2px;
 }
 
 /* Center labels by their capitals, not by the line box; the height stays the same. */
 @supports (text-box: trim-both cap alphabetic) {
   .seg button,
   .chip,
-  .hover-name {
+  .link,
+  .picked-name {
     padding-block: calc(var(--pad-y) + (1lh - 1cap) / 2);
+    text-box: trim-both cap alphabetic;
+  }
+
+  .option-name,
+  .legend span {
     text-box: trim-both cap alphabetic;
   }
 
@@ -304,6 +383,25 @@ body.theme-light .body-card {
   .brand-name {
     padding-block: calc((1lh - 1ex) / 2);
     text-box: trim-both ex alphabetic;
+  }
+}
+
+@media (max-width: 900px) {
+  .workbench {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  .body-card,
+  .panel {
+    width: min(100%, 560px);
+  }
+  /* The options are below the map here. Keep what they change in sight. */
+  .body-card,
+  body.theme-light .body-card {
+    position: sticky;
+    top: 8px;
+    z-index: 1;
+    background-color: var(--bg);
   }
 }
 
@@ -351,18 +449,17 @@ body.theme-light .body-card {
     min-height: 42px;
   }
   .body-card {
-    padding: clamp(4px, 1.4vw, 10px);
+    padding: 10px;
     border-radius: 16px;
   }
-  .body-card figcaption {
-    margin: 4px 0;
+  .map svg {
+    max-height: 52vh;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   body,
-  .map path,
-  .hover-name,
+  .picked-name,
   .chip,
   .seg button {
     transition: none;

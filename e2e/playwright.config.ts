@@ -8,6 +8,7 @@ const reuseExistingServer = !process.env.CI;
 
 export default defineConfig({
   testDir: '.',
+  fullyParallel: true,
   use: { baseURL, trace: 'on-first-retry' },
   webServer: [
     {

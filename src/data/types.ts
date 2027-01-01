@@ -56,12 +56,20 @@ export interface MuscleDefinition {
   gender: Gender;
   /** In a custom registry, untagged masks can be used for any build. */
   build?: BodyBuild;
-  /** Anatomical side (the person's side), or null for midline muscles. */
+  /**
+   * Anatomical side (the person's side) of a one-sided mask. Null when the mask
+   * covers both halves or sits on the midline.
+   */
   side: MuscleSide;
   /** Which body view this mask belongs to. */
   view: BodyView;
   /** SVG path data, authored in the body viewBox coordinate system. */
   d: string;
+  /**
+   * The same outline cut into the person's left and right halves. Lets a custom
+   * pair be highlighted and selected by side. The bundled masks do not need it.
+   */
+  sidePaths?: { left: string; right: string };
   /** Optional fine-tuning nudge, in source-image pixels. */
   offset?: MuscleOffset;
 }

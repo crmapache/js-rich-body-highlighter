@@ -6,7 +6,7 @@
     <title>js-rich-body-highlighter</title>
     <meta
       name="description"
-      content="Interactive muscle map: highlights muscle groups with mix-blend-mode over a detailed body illustration. Front and back, male and female."
+      content="Interactive muscle map: highlights muscle groups with mix-blend-mode over a detailed body illustration. Front and back, male and female, with selection, color scales and PNG export."
     />
     <link rel="stylesheet" href="./style.css" />
   </head>
@@ -56,20 +56,69 @@
         <div id="presets" class="presets" role="group" aria-label="Workout presets"></div>
       </div>
 
-      <div class="hover-bar">
-        <span id="hover-name" class="hover-name" role="status"></span>
+      <div class="picked">
+        <span id="picked" class="picked-name" role="status"></span>
+        <button type="button" id="clear" class="link" hidden>Clear</button>
       </div>
 
-      <section class="bodies">
+      <div class="workbench">
         <figure class="body-card">
-          <div id="map-front" class="map"></div>
-          <figcaption>Front</figcaption>
+          <div id="map" class="map"></div>
+          <div id="legend" class="legend" hidden>
+            <span>Light</span><span class="legend-bar"></span><span>Hard</span>
+          </div>
         </figure>
-        <figure class="body-card">
-          <div id="map-back" class="map"></div>
-          <figcaption>Back</figcaption>
-        </figure>
-      </section>
+
+        <section class="panel" aria-label="Options">
+          <div class="option">
+            <span class="option-name">View</span>
+            <div class="seg" role="group" id="view-seg" aria-label="View">
+              <button type="button" data-value="front">Front</button>
+              <button type="button" data-value="back">Back</button>
+              <button type="button" data-value="both">Both</button>
+            </div>
+          </div>
+          <div class="option">
+            <span class="option-name">Crop</span>
+            <div class="seg" role="group" id="crop-seg" aria-label="Crop">
+              <button type="button" data-value="body">Body</button>
+              <button type="button" data-value="upper">Upper</button>
+              <button type="button" data-value="lower">Lower</button>
+              <button type="button" data-value="selected">Selected</button>
+            </div>
+          </div>
+          <div class="option">
+            <span class="option-name">Color</span>
+            <div class="seg" role="group" id="color-seg" aria-label="Color">
+              <button type="button" data-value="single">Single</button>
+              <button type="button" data-value="scale">Scale</button>
+            </div>
+          </div>
+          <div class="option">
+            <span class="option-name">Select by</span>
+            <div class="seg" role="group" id="target-seg" aria-label="Select by">
+              <button type="button" data-value="group">Group</button>
+              <button type="button" data-value="group-side">Side</button>
+              <button type="button" data-value="id">Mask</button>
+            </div>
+          </div>
+          <div class="option">
+            <span class="option-name">Extras</span>
+            <div class="seg" role="group" id="extra-seg" aria-label="Extras">
+              <button type="button" data-value="tooltip">Tooltip</button>
+              <button type="button" data-value="outline">Outline</button>
+              <button type="button" data-value="fade">Fade</button>
+            </div>
+          </div>
+
+          <div class="code-head">
+            <span class="option-name">Code</span>
+            <button type="button" id="copy" class="link">Copy</button>
+            <button type="button" id="save" class="link">Save PNG</button>
+          </div>
+          <pre class="code" tabindex="0" aria-label="Code for these options"><code id="code"></code></pre>
+        </section>
+      </div>
     </main>
 
     <script type="module" src="./main.ts"></script>

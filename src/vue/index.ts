@@ -1,56 +1,86 @@
 import { defineComponent, h, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { PropType, Ref } from 'vue';
-import { MuscleMap as Core } from '../core/MuscleMap';
+import { Binding } from '../core/binding';
 import { pickOptions } from '../core/options';
-import type { BodySrc, Highlight, MuscleEventTarget, MuscleMapOptions } from '../core/types';
-import type { BodyBuild, BodyView, Gender, MuscleDefinition, Theme } from '../data/types';
+import type { MapOptions, MuscleTarget } from '../core/types';
 
-type MuscleHandler = (muscle: MuscleEventTarget, event?: MouseEvent) => void;
+/** An optional prop. Without `default`, Vue turns a missing boolean into `false`. */
+const prop = <K extends keyof MapOptions>(type: unknown) =>
+  ({ type: type as PropType<NonNullable<MapOptions[K]>>, default: undefined });
 
 /**
  * Thin Vue 3 wrapper around the framework-agnostic engine. Props mirror
- * {@link MuscleMapOptions}; it owns no render logic, just creating, updating and
- * destroying the engine across the component lifecycle.
+ * {@link MapOptions}; it owns no render logic, just creating, updating and
+ * destroying the engine across the component lifecycle. Supports
+ * `v-model:selected`.
  */
 export const MuscleMap = defineComponent({
   name: 'MuscleMap',
   props: {
-    view: { type: String as PropType<BodyView>, default: undefined },
-    build: { type: String as PropType<BodyBuild>, default: undefined },
-    gender: { type: String as PropType<Gender>, default: undefined },
-    theme: { type: String as PropType<Theme>, default: undefined },
-    highlights: { type: Array as PropType<Highlight[]>, default: undefined },
-    width: { type: [Number, String], default: undefined },
-    height: { type: [Number, String], default: undefined },
-    color: { type: String, default: undefined },
-    blendMode: { type: String, default: undefined },
-    hoverHighlight: { type: Boolean, default: undefined },
-    hoverIntensity: { type: Number, default: undefined },
-    hoverColor: { type: String, default: undefined },
-    bodySrc: { type: [String, Object] as PropType<BodySrc>, default: undefined },
-    registry: { type: Array as PropType<MuscleDefinition[]>, default: undefined },
-    className: { type: String, default: undefined },
-    onMuscleEnter: { type: Function as PropType<MuscleHandler>, default: undefined },
-    onMuscleLeave: { type: Function as PropType<MuscleHandler>, default: undefined },
-    onMuscleClick: { type: Function as PropType<MuscleHandler>, default: undefined },
+    view: prop<'view'>(String),
+    gender: prop<'gender'>(String),
+    build: prop<'build'>(String),
+    theme: prop<'theme'>(String),
+    crop: prop<'crop'>([String, Object, Array]),
+    highlights: prop<'highlights'>(Array),
+    width: prop<'width'>([Number, String]),
+    height: prop<'height'>([Number, String]),
+    color: prop<'color'>(String),
+    colorScale: prop<'colorScale'>([Array, Function]),
+    blendMode: prop<'blendMode'>(String),
+    hoverHighlight: prop<'hoverHighlight'>(Boolean),
+    hoverIntensity: prop<'hoverIntensity'>(Number),
+    hoverColor: prop<'hoverColor'>(String),
+    selectedColor: prop<'selectedColor'>(String),
+    selectedIntensity: prop<'selectedIntensity'>(Number),
+    outline: prop<'outline'>(String),
+    hoverOutline: prop<'hoverOutline'>(String),
+    selectedOutline: prop<'selectedOutline'>(String),
+    outlineWidth: prop<'outlineWidth'>(Number),
+    transitionDuration: prop<'transitionDuration'>(Number),
+    targetBy: prop<'targetBy'>(String),
+    selection: prop<'selection'>(String),
+    selected: prop<'selected'>(Array),
+    defaultSelected: prop<'defaultSelected'>(Array),
+    disabledTargets: prop<'disabledTargets'>(Array),
+    interactive: prop<'interactive'>(Boolean),
+    labels: prop<'labels'>(Object),
+    tooltip: prop<'tooltip'>([Boolean, Function]),
+    ariaLabel: prop<'ariaLabel'>(String),
+    bodySrc: prop<'bodySrc'>([String, Object]),
+    registry: prop<'registry'>(Array),
+    className: prop<'className'>(String),
+    onMuscleEnter: prop<'onMuscleEnter'>(Function),
+    onMuscleLeave: prop<'onMuscleLeave'>(Function),
+    onMuscleClick: prop<'onMuscleClick'>(Function),
+    onSelectionChange: prop<'onSelectionChange'>(Function),
+    onReady: prop<'onReady'>(Function),
+    onMapError: prop<'onMapError'>(Function),
+  } satisfies Record<keyof MapOptions, unknown>,
+  emits: {
+    'update:selected': (selected: readonly MuscleTarget[]) => Array.isArray(selected),
   },
-  setup(props) {
+  setup(props, { emit }) {
     const host: Ref<HTMLDivElement | null> = ref(null);
-    let map: Core | null = null;
-    const toOptions = (): MuscleMapOptions =>
-      pickOptions(props as unknown as Record<string, unknown>);
+    let binding: Binding | null = null;
+    const onSelectionChange: MapOptions['onSelectionChange'] = (selected, change) => {
+      emit('update:selected', selected);
+      props.onSelectionChange?.(selected, change);
+    };
+    const toOptions = (): MapOptions => ({ ...pickOptions(props), onSelectionChange });
 
     onMounted(() => {
-      if (host.value) map = new Core(host.value, toOptions());
+      binding = new Binding(host.value!);
+      binding.set(toOptions());
     });
     watch(
       () => ({ ...props }),
-      () => map?.update(toOptions()),
+      () => binding?.set(toOptions()),
       { deep: true },
     );
     onBeforeUnmount(() => {
-      map?.destroy();
-      map = null;
+      binding?.destroy();
+      binding = null;
     });
 
     return () => h('div', { ref: host, class: props.className });
@@ -58,15 +88,5 @@ export const MuscleMap = defineComponent({
 });
 
 export default MuscleMap;
-export type { MuscleMapOptions, Highlight, BodySrc, MuscleEventTarget } from '../core/types';
-export type {
-  MuscleDefinition,
-  MuscleGroup,
-  MuscleSide,
-  MuscleOffset,
-  BodyBuild,
-  BodyView,
-  Gender,
-  Theme,
-} from '../data/types';
+export type * from '../core/public';
 export { MUSCLES, MUSCLE_GROUPS, getMuscle, getMuscles } from '../data/registry';

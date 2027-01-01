@@ -1,65 +1,59 @@
 import { useEffect, useRef } from 'react';
 import type { CSSProperties, ReactElement } from 'react';
+import { Binding } from '../core/binding';
 import { pickOptions } from '../core/options';
-import { MuscleMap as MuscleMapCore } from '../core/MuscleMap';
-import type { MuscleMapOptions } from '../core/types';
+import type { MapOptions, MuscleMapOptions } from '../core/types';
 
-export interface MuscleMapProps extends MuscleMapOptions {
+interface WrapperProps {
   /** Class for the wrapper element. */
   className?: string;
   /** Inline style for the wrapper element. */
   style?: CSSProperties;
 }
 
+/** Props of a single view, as they were before 0.4.0. */
+export interface MuscleMapProps extends MuscleMapOptions, WrapperProps {
+  className?: string;
+}
+
+/** Props of {@link MuscleMap}. */
+export type MapProps = MapOptions & WrapperProps;
+
 // React applies className to the wrapper. Forward every other engine option,
 // including undefined so removing a prop restores its default.
-function toOptions(props: MuscleMapProps): MuscleMapOptions {
-  const options = pickOptions(props as unknown as Record<string, unknown>);
+function toOptions(props: MapProps): MapOptions {
+  const options = pickOptions(props);
   delete options.className;
   return options;
 }
 
 /**
- * Thin React wrapper around the framework-agnostic {@link MuscleMapCore}. It owns
- * no render logic: it creates the engine on mount, pushes prop changes through
- * `update()`, and tears the engine down on unmount.
+ * Thin React wrapper around the framework-agnostic engine. It owns no render
+ * logic: it creates the engine on mount, pushes prop changes through
+ * `update()`, and tears the engine down on unmount. `onReady` hands over the
+ * engine itself for `exportPng()` and the other methods.
  */
-export function MuscleMap(props: MuscleMapProps): ReactElement {
+export function MuscleMap(props: MapProps): ReactElement {
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<MuscleMapCore | null>(null);
-  const latestProps = useRef(props);
-  latestProps.current = props;
+  const bindingRef = useRef<Binding | null>(null);
 
-  // Create once, destroy on unmount.
   useEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    const map = new MuscleMapCore(host, toOptions(latestProps.current));
-    mapRef.current = map;
+    const binding = new Binding(hostRef.current!);
+    bindingRef.current = binding;
     return () => {
-      map.destroy();
-      mapRef.current = null;
+      binding.destroy();
+      bindingRef.current = null;
     };
   }, []);
 
-  // Sync prop changes. `update()` diffs internally, so running on every render
-  // is cheap and keeps callbacks fresh without re-subscribing.
+  // Creates the map on the first run and syncs props on every later one. Only
+  // changed options reach the engine, so running on each render is cheap.
   useEffect(() => {
-    mapRef.current?.update(toOptions(props));
+    bindingRef.current?.set(toOptions(props));
   });
 
   return <div ref={hostRef} className={props.className} style={props.style} />;
 }
 
-export type { MuscleMapOptions, Highlight, BodySrc, MuscleEventTarget } from '../core/types';
-export type {
-  MuscleDefinition,
-  MuscleGroup,
-  MuscleSide,
-  MuscleOffset,
-  BodyBuild,
-  BodyView,
-  Gender,
-  Theme,
-} from '../data/types';
+export type * from '../core/public';
 export { MUSCLES, MUSCLE_GROUPS, getMuscle, getMuscles } from '../data/registry';

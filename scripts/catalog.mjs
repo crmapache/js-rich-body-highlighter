@@ -2,7 +2,7 @@
 // modules stay local so two contributors never have to merge a shared index.
 import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { root, assetDir, readBodies, readMasks, themes } from './bodies.mjs';
+import { root, assetDir, readBodies, readMasks, splitMask, themes } from './bodies.mjs';
 
 const generated = join(root, 'src/data/generated');
 mkdirSync(generated, { recursive: true });
@@ -16,6 +16,13 @@ function generate(file, source) {
   if (!existsSync(file) || readFileSync(file, 'utf8') !== data) writeFileSync(file, data);
 }
 
+function maskSource(mask, ready) {
+  const fields = Object.entries(mask).map(([key, value]) => `    ${key}: ${JSON.stringify(value)}`);
+  const source = `{\n${fields.join(',\n')}\n  }`;
+  // A draft may still have unfinished outlines. Everything shipped has to split.
+  return ready ? `  /* @__PURE__ */ paired(${source}, ${splitMask(mask)})` : `  ${source}`;
+}
+
 const entries = [];
 const defaults = { front: [], back: [] };
 const builds = new Set();
@@ -25,8 +32,9 @@ for (const body of readBodies()) {
   const masks = !ready || build === 'mesomorph' ? records : records.map(m => ({ ...m, build }));
   if (masks.length) {
     generate(join(generated, name + '.ts'),
+      (ready ? `import { paired } from '../sides';\n` : '') +
       `import type { MuscleDefinition } from '../types';\n` +
-      `const masks: MuscleDefinition[] = ${JSON.stringify(masks, null, 2)};\nexport default masks;\n`);
+      `const masks: MuscleDefinition[] = [\n${masks.map(m => maskSource(m, ready)).join(',\n')}\n];\nexport default masks;\n`);
   }
   if (!ready) continue;
   if (build === 'mesomorph') defaults[view].push(name);

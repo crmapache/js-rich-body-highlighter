@@ -1,6 +1,6 @@
-import { MuscleMap as Core } from '../core/MuscleMap';
+import { Binding } from '../core/binding';
 import { pickOptions } from '../core/options';
-import type { MuscleMapOptions } from '../core/types';
+import type { MapOptions } from '../core/types';
 
 /**
  * Svelte action — use on any element:
@@ -18,28 +18,19 @@ import type { MuscleMapOptions } from '../core/types';
  */
 export function muscleMap(
   node: HTMLElement,
-  options: MuscleMapOptions = {},
-): { update: (next?: MuscleMapOptions) => void; destroy: () => void } {
-  const map = new Core(node, pickOptions(options as Record<string, unknown>));
+  options: MapOptions = {},
+): { update: (next?: MapOptions) => void; destroy: () => void } {
+  const binding = new Binding(node);
+  binding.set(pickOptions(options));
   return {
-    update(next: MuscleMapOptions = {}) {
-      map.update(pickOptions(next as Record<string, unknown>));
+    update(next: MapOptions = {}) {
+      binding.set(pickOptions(next));
     },
     destroy() {
-      map.destroy();
+      binding.destroy();
     },
   };
 }
 
-export type { MuscleMapOptions, Highlight, BodySrc, MuscleEventTarget } from '../core/types';
-export type {
-  MuscleDefinition,
-  MuscleGroup,
-  MuscleSide,
-  MuscleOffset,
-  BodyBuild,
-  BodyView,
-  Gender,
-  Theme,
-} from '../data/types';
+export type * from '../core/public';
 export { MUSCLES, MUSCLE_GROUPS, getMuscle, getMuscles } from '../data/registry';

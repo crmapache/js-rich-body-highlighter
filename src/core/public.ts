@@ -1,0 +1,31 @@
+/** Types every entry point exports, so an app imports them from where it imports the map. */
+export type {
+  BodySrc,
+  ColorScale,
+  ColorStops,
+  Crop,
+  Highlight,
+  Labels,
+  MapOptions,
+  MuscleEventTarget,
+  MuscleInfo,
+  MuscleMapOptions,
+  MuscleState,
+  MuscleTarget,
+  PngOptions,
+  Rect,
+  SelectionChange,
+  Side,
+  TargetBy,
+  TargetEntry,
+} from './types';
+export type {
+  BodyBuild,
+  BodyView,
+  Gender,
+  MuscleDefinition,
+  MuscleGroup,
+  MuscleOffset,
+  MuscleSide,
+  Theme,
+} from '../data/types';

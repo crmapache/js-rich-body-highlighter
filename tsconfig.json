@@ -13,6 +13,7 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "declaration": true,
+    "stripInternal": true,
     "sourceMap": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,

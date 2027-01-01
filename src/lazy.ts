@@ -1,5 +1,6 @@
 export { MuscleMap } from './core/MuscleMap';
-export type { MuscleMapOptions, Highlight, BodySrc, MuscleEventTarget } from './core/types';
+export { createColorScale } from './core/scale';
+export type * from './core/public';
 
 export {
   PX2MM,
@@ -15,15 +16,5 @@ export {
 
 export { MUSCLE_GROUPS } from './data/groups';
 export { loadMuscles } from './data/load';
-export type {
-  MuscleDefinition,
-  MuscleGroup,
-  MuscleSide,
-  MuscleOffset,
-  BodyBuild,
-  BodyView,
-  Gender,
-  Theme,
-} from './data/types';
 
 export { availableBuilds, defaultBody, DEFAULT_BODIES } from './assets';

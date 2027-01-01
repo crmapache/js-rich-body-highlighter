@@ -30,7 +30,7 @@
     "custom-element"
   ],
   "sideEffects": [
-    "**/web-component/**"
+    "**/web-component/index.*"
   ],
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -50,6 +50,9 @@
       ],
       "web-component": [
         "./dist/web-component/index.d.ts"
+      ],
+      "web-component/define": [
+        "./dist/web-component/define.d.ts"
       ]
     }
   },
@@ -78,6 +81,10 @@
       "types": "./dist/web-component/index.d.ts",
       "import": "./dist/web-component/index.js"
     },
+    "./web-component/define": {
+      "types": "./dist/web-component/define.d.ts",
+      "import": "./dist/web-component/define.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -92,7 +99,8 @@
     "typecheck": "node scripts/catalog.mjs && tsc --noEmit && tsc --noEmit -p tsconfig.playground.json",
     "convert:bodies": "node scripts/convert-bodies.mjs",
     "test:e2e": "playwright test --config e2e/playwright.config.ts",
-    "prepublishOnly": "npm run build",
+    "check:package": "node scripts/check-package.mjs",
+    "prepublishOnly": "npm run build && npm run check:package",
     "docs:builds": "node scripts/preview-builds.mjs"
   },
   "peerDependencies": {
@@ -118,6 +126,7 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.3",
+    "body-highlighter-0.3": "npm:js-rich-body-highlighter@0.3.0",
     "body-highlighter-legacy": "npm:js-rich-body-highlighter@0.2.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
