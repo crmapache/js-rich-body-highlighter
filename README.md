@@ -2,17 +2,23 @@
 
 <p align="center">
   <a href="https://js-rich-body-highlighter.vercel.app">
-    <img src="https://raw.githubusercontent.com/crmapache/js-rich-body-highlighter/main/docs/hero.png" alt="Front and back muscle maps with highlighted muscle groups" width="640" />
+    <img src="https://raw.githubusercontent.com/crmapache/js-rich-body-highlighter/main/docs/hero.png" alt="Full-body muscle atlas with three shades of red and intensity labels for a sample workout" width="640" />
   </a>
 </p>
 
 <p align="center">
-  <a href="https://js-rich-body-highlighter.vercel.app"><b>Live demo →</b></a>
+  <a href="https://js-rich-body-highlighter.vercel.app"><b>Try the interactive muscle atlas</b></a>
 </p>
 
 An interactive muscle map for fitness apps. **Highlight a muscle group** on a
 detailed body illustration. Color blends into the grooves between muscle
 bundles with `mix-blend-mode`, so the muscle looks lit from within.
+
+In the [live demo](https://js-rich-body-highlighter.vercel.app), choose a
+sample workout and tap a muscle or its label to change the intensity. Switch
+between Blended and Flat fill to compare the same workout with and without
+shading. Copy the code or save the current view as a PNG. The demo uses the
+map's `crop` option for zooming and panning.
 
 - A TypeScript core with zero runtime dependencies, plus React, Vue, Svelte
   and Web Component wrappers. Frameworks are optional peer dependencies.

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { libraryAlias } from './vite.shared';
 
@@ -7,6 +8,19 @@ export default defineConfig({
   root: 'demo',
   base: './',
   resolve: { alias: libraryAlias },
+  plugins: [
+    {
+      name: 'atlas-preview',
+      apply: 'build',
+      generateBundle() {
+        this.emitFile({
+          type: 'asset',
+          fileName: 'hero.png',
+          source: readFileSync(new URL('./docs/hero.png', import.meta.url)),
+        });
+      },
+    },
+  ],
   server: {
     open: false,
     fs: { allow: ['..'] },

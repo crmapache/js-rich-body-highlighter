@@ -1,261 +1,252 @@
 import {
   MuscleMap,
   DEFAULT_BUILD,
+  DEFAULT_GENDER,
+  DEFAULT_VIEW,
+  DEFAULT_THEME,
+  DEFAULT_BLEND_MODE,
   availableBuilds,
-  createColorScale,
   type BodyBuild,
+  type BodyView,
   type Crop,
   type Gender,
-  type Highlight,
   type MapOptions,
-  type MuscleGroup,
-  type TargetBy,
+  type MuscleTarget,
   type Theme,
 } from 'js-rich-body-highlighter/lazy';
+import { version } from '../package.json';
+import { setupCamera } from './camera';
+import { setupExamples } from './examples';
+import { setupLabels } from './labels';
+import { byId, caption, choices, message, setupInput, title } from './ui';
+import { setupWorkoutPicker } from './workout-picker';
+import { flatScale, intensityOf, nextLevel, sample, setLoad, workouts, type Load } from './workouts';
 
-const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const notice = document.querySelector<HTMLElement>('.notice')!;
+interface Body {
+  gender: Gender;
+  view: BodyView;
+  build: BodyBuild;
+  theme: Theme;
+}
 
-type CropChoice = 'body' | 'upper' | 'lower' | 'selected';
-type Extra = 'tooltip' | 'outline' | 'fade';
-
-const state = {
-  gender: 'male' as Gender,
-  build: DEFAULT_BUILD as BodyBuild,
-  theme: 'light' as Theme,
-  view: 'both' as NonNullable<MapOptions['view']>,
-  crop: 'body' as CropChoice,
-  color: 'single' as 'single' | 'scale',
-  targetBy: 'group' as TargetBy,
-  extras: new Set<Extra>(['tooltip', 'fade']),
+setupInput();
+let workout = 0;
+let loads = sample(workout);
+const body: Body = {
+  gender: DEFAULT_GENDER,
+  view: workouts[workout]!.view,
+  build: DEFAULT_BUILD,
+  theme: DEFAULT_THEME,
 };
+let displayed: Body | undefined;
+let crop: Crop = 'body';
+let fill: 'blended' | 'flat' = 'blended';
+let targetBy: 'group' | 'group-side' = 'group';
 
-// Three degrees of involvement per exercise (prime mover / synergist / stabilizer),
-// capped at 70% so the richest blend never washes out the illustration.
-const TIER = { primary: 70, secondary: 45, tertiary: 24 } as const;
-// A scale is painted at full strength, so there the whole range is free.
-const SCALE_TIER = { primary: 100, secondary: 50, tertiary: 10 } as const;
-const SCALE = ['#ffe08a', '#f8961e', '#d00000'];
-
-interface Preset {
-  label: string;
-  primary: MuscleGroup[];
-  secondary?: MuscleGroup[];
-  tertiary?: MuscleGroup[];
-}
-
-// The same muscle groups work across builds, views and genders.
-const PRESETS: Preset[] = [
-  { label: 'Full body', primary: ['chest', 'lats', 'quads', 'glutes'], secondary: ['shoulders', 'upper_back', 'hamstrings', 'adductors', 'abs'], tertiary: ['neck', 'biceps', 'triceps', 'forearms', 'lower_back', 'obliques', 'serratus', 'hip_flexors', 'calves', 'tibialis'] },
-  { label: 'Push', primary: ['chest'], secondary: ['shoulders', 'triceps'], tertiary: ['serratus'] },
-  { label: 'Pull', primary: ['lats'], secondary: ['upper_back', 'biceps'], tertiary: ['forearms'] },
-  { label: 'Legs', primary: ['quads', 'glutes'], secondary: ['hamstrings', 'adductors'], tertiary: ['hip_flexors', 'calves', 'tibialis'] },
-  { label: 'Chest + Triceps', primary: ['chest'], secondary: ['triceps'], tertiary: ['shoulders'] },
-  { label: 'Back + Biceps', primary: ['lats'], secondary: ['upper_back', 'biceps'], tertiary: ['lower_back', 'forearms'] },
-  { label: 'Shoulders + Arms', primary: ['shoulders'], secondary: ['biceps', 'triceps'], tertiary: ['forearms'] },
-  { label: 'Core', primary: ['abs'], secondary: ['obliques'], tertiary: ['serratus', 'lower_back', 'hip_flexors'] },
-  { label: 'Upper body', primary: ['chest', 'lats'], secondary: ['shoulders', 'upper_back'], tertiary: ['biceps', 'triceps', 'forearms'] },
-];
-
-let active: Preset = PRESETS[0]!;
-
-function highlights(): Highlight[] {
-  const tiers = state.color === 'scale' ? SCALE_TIER : TIER;
-  return (['primary', 'secondary', 'tertiary'] as const).flatMap((tier) =>
-    (active[tier] ?? []).map((group) => ({ group, intensity: tiers[tier] })));
-}
-
-/** Zoom in on the picked muscles, or stay on the whole body until there are any. */
-function crop(): Crop {
-  if (state.crop !== 'selected') return state.crop;
-  const selected = map?.getSelection() ?? [];
-  return selected.length ? selected : 'body';
-}
-
-/** Everything the controls decide. The code sample prints this very object. */
 function options(): MapOptions {
-  const ink = state.theme === 'light' ? '#161a22' : '#ffffff';
-  const scale = state.color === 'scale';
   return {
-    view: state.view,
-    gender: state.gender,
-    build: state.build,
-    theme: state.theme,
-    crop: crop(),
-    highlights: highlights(),
-    colorScale: scale ? SCALE : undefined,
-    // A tint would hide the color that carries the data.
-    hoverIntensity: scale ? 0 : 60,
-    hoverColor: scale ? undefined : '#2b6cff',
-    hoverOutline: scale ? ink : undefined,
-    outline: state.extras.has('outline') ? ink : undefined,
-    outlineWidth: state.extras.has('outline') ? 1.5 : undefined,
-    selection: 'multiple',
-    targetBy: state.targetBy,
-    tooltip: state.extras.has('tooltip') || undefined,
-    transitionDuration: state.extras.has('fade') ? 250 : undefined,
+    ...body,
+    crop,
+    targetBy,
+    highlights: loads,
+    blendMode: fill === 'blended' ? DEFAULT_BLEND_MODE : 'normal',
+    colorScale: fill === 'flat' ? flatScale(body.theme) : undefined,
+    hoverIntensity: 0,
   };
 }
 
-let map: MuscleMap | undefined;
-map = new MuscleMap(element('map'), { ...options(), onSelectionChange: () => sync() });
-
-// --- what is on screen ------------------------------------------------------
-
-function toCode(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(toCode).join(', ')}]`;
-  if (value && typeof value === 'object') {
-    return `{ ${Object.entries(value).map(([key, entry]) => `${key}: ${toCode(entry)}`).join(', ')} }`;
-  }
-  return typeof value === 'string' ? `'${value}'` : String(value);
-}
-
-function code(): string {
-  const lines = Object.entries(options()).filter(([, value]) => value !== undefined).map(([key, value]) => {
-    if (key !== 'highlights') return `  ${key}: ${toCode(value)},`;
-    return [`  highlights: [`, ...(value as Highlight[]).map((entry) => `    ${toCode(entry)},`), `  ],`].join('\n');
-  });
-  return [
-    `import { MuscleMap } from 'js-rich-body-highlighter/lazy';`, '',
-    `const map = new MuscleMap(container, {`, ...lines,
-    `  onSelectionChange: (selected) => console.log(selected),`, `});`,
-  ].join('\n');
-}
-
-function message(text: string): void {
-  notice.hidden = !text;
-  notice.textContent = text;
-}
-
-function press(group: HTMLElement, pressed: (value: string) => boolean): void {
-  for (const button of group.querySelectorAll('button')) {
-    button.setAttribute('aria-pressed', String(pressed(button.dataset.value!)));
-  }
-}
-
-function sync(): void {
-  map!.update(options());
-
-  press(element('gender-seg'), (value) => value === state.gender);
-  press(element('build-seg'), (value) => value === state.build);
-  press(element('theme-seg'), (value) => value === state.theme);
-  press(element('view-seg'), (value) => value === state.view);
-  press(element('crop-seg'), (value) => value === state.crop);
-  press(element('color-seg'), (value) => value === state.color);
-  press(element('target-seg'), (value) => value === state.targetBy);
-  press(element('extra-seg'), (value) => state.extras.has(value as Extra));
-  press(element('presets'), (value) => value === active.label);
-  document.body.classList.toggle('theme-light', state.theme === 'light');
-  element('legend').hidden = state.color !== 'scale';
-
-  const names = map!.getTargets().filter((target) => target.selected).map((target) => target.label);
-  const hidden = map!.getSelection().length - names.length;
-  const text = [...names, hidden > 0 && `${hidden} on the other view`].filter(Boolean).join(' · ');
-  element('picked').textContent = text || 'Select any muscle';
-  element('picked').classList.toggle('on', !!text);
-  element('clear').hidden = !text;
-  element('code').textContent = code();
-}
-
-// --- controls ---------------------------------------------------------------
-
-function choose<K extends 'view' | 'crop' | 'color' | 'targetBy' | 'theme'>(id: string, key: K): void {
-  element(id).addEventListener('click', (event) => {
-    const value = (event.target as HTMLElement).closest('button')?.dataset.value;
-    if (!value) return;
-    state[key] = value as (typeof state)[K];
-    sync();
-  });
-}
-
-choose('view-seg', 'view');
-choose('crop-seg', 'crop');
-choose('color-seg', 'color');
-choose('target-seg', 'targetBy');
-choose('theme-seg', 'theme');
-
-element('extra-seg').addEventListener('click', (event) => {
-  const value = (event.target as HTMLElement).closest('button')?.dataset.value as Extra | undefined;
-  if (!value) return;
-  if (!state.extras.delete(value)) state.extras.add(value);
-  sync();
+const map = new MuscleMap(byId('map'), {
+  ...options(),
+  width: '100%',
+  height: '100%',
+  tooltip: ({ label, intensity }) => label + ' · ' + intensity + '%',
+  onMuscleClick: (_, __, info) => cycle(info.target),
+  onReady: () => {
+    displayed = { ...body };
+    camera.ready();
+    drawLabels();
+  },
+  onMapError: () => {
+    if (displayed) {
+      Object.assign(body, displayed);
+      refresh();
+    }
+    message('Could not load this body. Select it again to retry.');
+  },
 });
 
-for (const preset of PRESETS) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'chip';
-  button.dataset.value = preset.label;
-  button.textContent = preset.label;
-  button.addEventListener('click', () => {
-    active = preset;
-    map!.clearSelection();
-    sync();
-  });
-  element('presets').append(button);
+const drawLabels = setupLabels(
+  map,
+  () => workout,
+  target => intensityOf(loads, target),
+  cycle,
+);
+const code = setupExamples(() => {
+  const snippet: MapOptions = { ...options(), tooltip: true };
+  if (snippet.gender === DEFAULT_GENDER) delete snippet.gender;
+  if (snippet.view === DEFAULT_VIEW) delete snippet.view;
+  if (snippet.theme === DEFAULT_THEME) delete snippet.theme;
+  if (snippet.build === DEFAULT_BUILD) delete snippet.build;
+  if (snippet.blendMode === DEFAULT_BLEND_MODE) delete snippet.blendMode;
+  if (!snippet.colorScale) delete snippet.colorScale;
+  if (!loads.length) delete snippet.highlights;
+  return snippet;
+});
+
+const pressView = choices('view', ['front', 'back'] as const, view => {
+  body.view = view;
+  refresh();
+});
+const pressGender = choices('gender', ['male', 'female'] as const, gender => {
+  body.gender = gender;
+  if (!availableBuilds(gender).includes(body.build)) {
+    message(`No ${gender} ${body.build} available. Showing the ${DEFAULT_BUILD}.`);
+    body.build = DEFAULT_BUILD;
+  }
+  refresh();
+});
+let builds: BodyBuild[] = [];
+let pressBuild: (value: BodyBuild) => void;
+const pressFill = choices(
+  'fill',
+  ['blended', 'flat'] as const,
+  value => {
+    fill = value;
+    refresh();
+  },
+  value => (value === 'blended' ? 'Blended' : 'Flat fill'),
+);
+const pressTarget = choices(
+  'target',
+  ['group', 'group-side'] as const,
+  value => {
+    targetBy = value;
+    if (value === 'group' && loads.some(load => load.side)) {
+      const merged = new Map<string, Load>();
+      for (const { group, intensity } of loads) {
+        if (intensity > (merged.get(group)?.intensity ?? 0)) merged.set(group, { group, intensity });
+      }
+      loads = [...merged.values()];
+      message('Both sides now use the higher intensity.');
+    }
+    refresh();
+  },
+  value => (value === 'group' ? 'By group' : 'By side'),
+);
+
+const clear = byId<HTMLButtonElement>('clear');
+const reset = byId<HTMLButtonElement>('reset');
+const showWorkout = setupWorkoutPicker(chooseWorkout);
+
+function chooseWorkout(index: number) {
+  workout = (index + workouts.length) % workouts.length;
+  body.view = workouts[workout]!.view;
+  camera.fit();
+  apply(sample(workout));
+}
+byId('previous').onclick = () => chooseWorkout(workout - 1);
+byId('next').onclick = () => chooseWorkout(workout + 1);
+reset.onclick = () => apply(sample(workout));
+clear.onclick = () => apply([]);
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !event.defaultPrevented) apply([]);
+});
+
+function apply(next: Load[]) {
+  loads = next;
+  refresh();
 }
 
-function listBuilds(): void {
-  element('build-seg').replaceChildren(...availableBuilds(state.gender).map((build) => {
+function cycle(target: MuscleTarget) {
+  const intensity = nextLevel(intensityOf(loads, target));
+  apply(setLoad(loads, target, intensity));
+  byId('edited').textContent =
+    title([target.side, target.group].filter(Boolean).join(' ')) + ' ' + intensity + '%';
+}
+
+function renderLoads() {
+  const picks = byId('picks');
+  const buttons = loads.map((load, index) => {
     const button = document.createElement('button');
-    button.type = 'button';
-    button.dataset.value = build;
-    button.textContent = build.charAt(0).toUpperCase() + build.slice(1);
+    const name = title([load.side, load.group].filter(Boolean).join(' '));
+    button.setAttribute('aria-label', 'Remove ' + name);
+    button.append(caption(name + ' ' + load.intensity + '%'));
+    button.insertAdjacentHTML(
+      'beforeend',
+      '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M5 19 19 5"/></svg>',
+    );
     button.onclick = () => {
-      message('');
-      state.build = build;
-      sync();
+      apply(setLoad(loads, load, 0));
+      const next = picks.querySelectorAll('button')[Math.min(index, loads.length - 1)];
+      (next ?? byId('port')).focus({ preventScroll: true });
     };
     return button;
-  }));
+  });
+  picks.replaceChildren(...buttons);
+  byId('count').textContent = loads.length + (loads.length === 1 ? ' highlight' : ' highlights');
+  byId('loads').hidden = !loads.length;
+  clear.disabled = !loads.length;
+  const original = sample(workout);
+  reset.disabled =
+    original.length === loads.length && original.every(item => intensityOf(loads, item) === item.intensity);
 }
 
-for (const button of element('gender-seg').querySelectorAll('button')) {
-  button.onclick = () => {
-    state.gender = button.dataset.value as Gender;
-    if (availableBuilds(state.gender).includes(state.build)) {
-      message('');
-    } else {
-      message(`No ${state.gender} ${state.build} available. Showing the ${DEFAULT_BUILD}.`);
-      state.build = DEFAULT_BUILD;
-    }
-    listBuilds();
-    sync();
-  };
+const themeButton = byId('theme');
+function refresh() {
+  document.documentElement.dataset.theme = body.theme;
+  const action = body.theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme';
+  themeButton.dataset.tip = action;
+  themeButton.setAttribute('aria-label', action);
+  showWorkout(workout);
+  const available = availableBuilds(body.gender);
+  if (available.join() !== builds.join()) {
+    builds = available;
+    pressBuild = choices('build', builds, build => {
+      body.build = build;
+      refresh();
+    });
+  }
+  pressGender(body.gender);
+  pressBuild(body.build);
+  pressView(body.view);
+  pressFill(fill);
+  pressTarget(targetBy);
+  map.update(options());
+  renderLoads();
+  drawLabels();
+  code();
 }
-
-element('clear').onclick = () => map!.clearSelection();
-
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') map!.clearSelection();
-});
-
-document.addEventListener('musclemaperror', () => message('Could not load the selected body. Try again.'));
-
-element('copy').onclick = async () => {
-  await navigator.clipboard.writeText(code());
-  element('copy').textContent = 'Copied';
-  setTimeout(() => { element('copy').textContent = 'Copy'; }, 1500);
+themeButton.onclick = () => {
+  body.theme = body.theme === 'light' ? 'dark' : 'light';
+  refresh();
 };
 
-element('save').onclick = async () => {
+const save = byId<HTMLButtonElement>('save');
+save.onclick = async () => {
+  save.disabled = true;
   try {
-    const png = await map!.exportPng({ background: state.theme === 'light' ? '#ffffff' : '#10131a' });
+    const blob = await map.exportPng({ background: getComputedStyle(document.body).backgroundColor });
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(png);
+    link.href = URL.createObjectURL(blob);
     link.download = 'muscle-map.png';
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   } catch {
     message('Could not save the picture. Try again.');
+  } finally {
+    save.disabled = false;
   }
 };
 
-// The legend takes its colors from the same function as the map.
-const scale = createColorScale(SCALE);
-document.querySelector<HTMLElement>('.legend-bar')!.style.background =
-  `linear-gradient(to right, ${[0, 25, 50, 75, 100].map(scale).join(', ')})`;
+byId('version').textContent = 'v' + version;
+byId('release').textContent = 'js-rich-body-highlighter / v' + version;
+const links = Array.from(byId('links').children, link => link.cloneNode(true));
+byId('footer-links').prepend(...links);
 
-listBuilds();
-sync();
-void map.ready.then(sync);
+const camera = setupCamera(frame => {
+  crop = frame;
+  map.update({ crop });
+  drawLabels();
+  code();
+});
+refresh();
